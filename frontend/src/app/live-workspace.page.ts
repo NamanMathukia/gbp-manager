@@ -1,9 +1,10 @@
+import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, of, switchMap, tap } from 'rxjs';
-import { ApiService, BusinessItem, ChangeHistoryItem, DashboardSummaryData, ReviewData } from './services/api.service';
+import { ApiService, BusinessItem, ChangeHistoryItem, DashboardSummaryData, ReviewData, PostData } from './services/api.service';
 
 interface ConnectedAccount {
   id: number;
@@ -14,7 +15,7 @@ interface ConnectedAccount {
 }
 
 @Component({
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, FormsModule],
   templateUrl: './live-workspace.page.html',
 })
 export class LiveWorkspacePage {
@@ -25,6 +26,20 @@ export class LiveWorkspacePage {
   readonly summary = signal<DashboardSummaryData | null>(null);
   readonly accounts = signal<ConnectedAccount[]>([]);
   readonly businesses = signal<BusinessItem[]>([]);
+  readonly posts = signal<PostData[]>([]);
+  readonly googleUpdates = signal<{ changes: Partial<BusinessItem>; diff_mask: string; pending_mask: string } | null>(null);
+  readonly settingsReady = signal(false);
+  profileDraft: { location_name: string; website_url: string; profile_description: string; phone_number: string } | null = null;
+  replyDrafts: Record<number, string> = {};
+  postDraft = { summary: '', time: '', photo: '', action: 'NONE', actionUrl: '' };
+  selectedLocations = new Set<number>();
+  showPosts = false;
+  reviewRating = 0;
+  reviewReplyStatus = '';
+  historyStatus = '';
+  historySearch = '';
+  locationSyncStatus = '';
+  settings = { auto_sync_enabled: false, sync_interval_minutes: 60 };
   readonly business = signal<BusinessItem | null>(null);
   readonly reviews = signal<ReviewData[]>([]);
   readonly changes = signal<ChangeHistoryItem[]>([]);
@@ -44,6 +59,9 @@ export class LiveWorkspacePage {
         this.error.set('');
         this.busy.set(true);
         this.business.set(null);
+        this.profileDraft = null;
+        this.googleUpdates.set(null);
+        this.showPosts = false;
         const id = Number(params.get('location'));
         const businessId = Number(params.get('business')) || undefined;
         const loaders: Record<string, () => Observable<unknown>> = {
@@ -52,6 +70,10 @@ export class LiveWorkspacePage {
           businesses: () => id
             ? this.api.getBusinessDetail(id).pipe(this.assign(this.business, data => data.business))
             : this.api.getBusinesses(params.get('q') ?? undefined).pipe(this.assign(this.businesses)),
+          settings: () => this.api.getSettings().pipe(tap(result => {
+            this.settings = { auto_sync_enabled: result.data.auto_sync_enabled, sync_interval_minutes: result.data.sync_interval_minutes };
+            this.settingsReady.set(true);
+          })),
           reviews: () => this.api.getReviews().pipe(this.assign(this.reviews)),
           'change-history': () => this.api.getChangeHistory({ business_id: businessId }).pipe(this.assign(this.changes)),
         };
@@ -80,6 +102,148 @@ export class LiveWorkspacePage {
       this.accounts.update(accounts => accounts.filter(account => account.id !== id));
       this.notice.set('Account disconnected from this workspace.');
     })));
+  }
+
+  editProfile(location: BusinessItem) {
+    this.profileDraft = { location_name: location.location_name, website_url: location.website_url ?? '',
+      profile_description: location.profile_description ?? '', phone_number: location.phone_number ?? '' };
+  }
+
+  saveProfile(id: number) {
+    if (!this.profileDraft) return;
+    const location = this.business();
+    const fields = location ? Object.fromEntries(Object.entries(this.profileDraft).filter(
+      ([key, value]) => value !== (location[key as keyof typeof location] ?? ''),
+    )) : this.profileDraft;
+    if (!Object.keys(fields).length) {
+      this.profileDraft = null;
+      return;
+    }
+    this.perform(() => this.api.updateBusiness(id, fields).pipe(tap(result => {
+      this.business.set(result.data);
+      this.profileDraft = null;
+      this.notice.set(result.message);
+    })));
+  }
+
+  checkGoogleUpdates(id: number) {
+    this.perform(() => this.api.get<NonNullable<ReturnType<typeof this.googleUpdates>>>('/businesses/' + id + '/google-updates')
+      .pipe(this.assign(this.googleUpdates)));
+  }
+
+  reviewGoogleUpdates(location: BusinessItem) {
+    const changes = this.googleUpdates()?.changes;
+    if (!changes) return;
+    this.editProfile({ ...location, ...changes });
+  }
+
+  syncProfile(id: number) {
+    this.perform(() => this.api.post<BusinessItem>('/businesses/' + id + '/sync', {}).pipe(tap(result => {
+      this.business.set(result.data);
+      this.notice.set(result.message);
+    })));
+  }
+
+  importReviews(id: number) {
+    this.perform(() => this.api.post<{ imported: number }>('/businesses/' + id + '/reviews/import', {})
+      .pipe(tap(result => this.notice.set('Reviews imported: ' + result.data.imported))));
+  }
+
+  editReply(review: ReviewData) {
+    this.replyDrafts[review.id] = review.reply_comment ?? '';
+  }
+
+  previewReply(review: ReviewData) {
+    this.perform(() => this.api.testAiAutomation({ review_id: review.id, dry_run: true })
+      .pipe(tap(result => { this.replyDrafts[review.id] = result.data.draft; })));
+  }
+
+  cancelReply(id: number) {
+    delete this.replyDrafts[id];
+  }
+
+  saveReply(id: number) {
+    const comment = this.replyDrafts[id]?.trim();
+    if (!comment) return;
+    this.perform(() => this.api.replyToReview(id, comment).pipe(tap(result => {
+      this.reviews.update(rows => rows.map(row => row.id === id ? { ...row, ...result.data } : row));
+      delete this.replyDrafts[id];
+      this.notice.set('Reply published to Google.');
+    })));
+  }
+
+  loadPosts() {
+    this.showPosts = !this.showPosts;
+    if (this.showPosts) this.perform(() => this.api.getPosts().pipe(this.assign(this.posts)));
+  }
+
+  setLocation(id: number, checked: boolean) {
+    if (checked) this.selectedLocations.add(id);
+    else this.selectedLocations.delete(id);
+  }
+
+  createPost() {
+    const { summary, time, photo, action, actionUrl } = this.postDraft;
+    this.perform(() => this.api.createPost({
+      summary, scheduled_at: time ? new Date(time).toISOString() : null,
+      media_type: photo ? 'PHOTO' : 'NONE', media_url: photo || undefined,
+      call_to_action_type: action, call_to_action_url: actionUrl || undefined,
+      business_ids: [...this.selectedLocations],
+    }).pipe(tap(result => {
+      this.posts.update(items => [result.data, ...items]);
+      this.postDraft = { summary: '', time: '', photo: '', action: 'NONE', actionUrl: '' };
+      this.selectedLocations.clear();
+      this.notice.set(result.message);
+    })));
+  }
+
+  publishPost(id: number) {
+    this.perform(() => this.api.publishPostNow(id).pipe(tap(result => {
+      this.posts.update(items => items.map(item => item.id === id ? result.data : item));
+      this.notice.set(result.data.status === 'published' ? 'Post published.' : 'Check publication status for each location.');
+    })));
+  }
+
+  cancelPost(id: number) {
+    this.perform(() => this.api.deletePost(id).pipe(tap(() => {
+      this.posts.update(items => items.map(item => item.id === id ? { ...item, status: 'cancelled' } : item));
+      this.notice.set('Post cancelled.');
+    })));
+  }
+
+  get visibleBusinesses() {
+    return this.businesses().filter(item => !this.locationSyncStatus || item.sync_status === this.locationSyncStatus);
+  }
+
+  get visibleReviews() {
+    return this.reviews().filter(item => (!this.reviewRating || item.star_rating === this.reviewRating)
+      && (!this.reviewReplyStatus || item.reply_status === this.reviewReplyStatus));
+  }
+
+  get visibleChanges() {
+    const search = this.historySearch.trim().toLowerCase();
+    return this.changes().filter(item => (!this.historyStatus || item.status === this.historyStatus)
+      && [item.location_name, item.action_type, item.field_name].some(value => value?.toLowerCase().includes(search) || !search));
+  }
+
+  exportHistory() {
+    const cell = (value: string) => '"' + (/^[\s]*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value).replaceAll('"', '""') + '"';
+    const rows = this.visibleChanges.map(change => [
+      change.created_at, change.location_name || 'Google account', change.action_type,
+      change.previous_value ?? '', change.new_value ?? '', change.status,
+    ]);
+    const csv = [['Timestamp', 'Business', 'Change', 'Previous value', 'New value', 'Status'], ...rows]
+      .map(row => row.map(cell).join(',')).join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    link.download = 'profile-change-history.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  saveSettings() {
+    this.perform(() => this.api.updateSettings(this.settings)
+      .pipe(tap(() => this.notice.set('Workspace preferences saved.'))));
   }
 
   private perform(operation: () => Observable<unknown>, onError = (error: Error) => this.error.set(error.message)) {

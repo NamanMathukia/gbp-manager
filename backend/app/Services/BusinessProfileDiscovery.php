@@ -29,21 +29,27 @@ final class BusinessProfileDiscovery
                 if (!preg_match('#^locations/[0-9]+$#D', $resource) || empty($item['title'])) {
                     throw new RuntimeException('Unexpected Google location data.');
                 }
-                $address = $item['storefrontAddress'] ?? [];
-                $locations[$resource] = [
-                    'google_location_id' => $resource, 'location_name' => $item['title'],
-                    'primary_category' => $item['categories']['primaryCategory']['displayName'] ?? null,
-                    'address_line1' => $address['addressLines'][0] ?? null,
-                    'address_line2' => $address['addressLines'][1] ?? null,
-                    'city' => $address['locality'] ?? null, 'state' => $address['administrativeArea'] ?? null,
-                    'country' => $address['regionCode'] ?? null, 'postal_code' => $address['postalCode'] ?? null,
-                    'phone_number' => $item['phoneNumbers']['primaryPhone'] ?? null,
-                    'website_url' => $item['websiteUri'] ?? null,
-                    'profile_description' => $item['profile']['description'] ?? null,
-                ];
+                $locations[$resource] = $this->mapLocation($item) + ['google_parent' => $name];
             }
         }
         return array_values($locations);
+    }
+
+    public function mapLocation(array $item): array
+    {
+        $resource = $item['name'];
+        $address = $item['storefrontAddress'] ?? [];
+        return [
+            'google_location_id' => $resource, 'location_name' => $item['title'],
+            'primary_category' => $item['categories']['primaryCategory']['displayName'] ?? null,
+            'address_line1' => $address['addressLines'][0] ?? null,
+            'address_line2' => $address['addressLines'][1] ?? null,
+            'city' => $address['locality'] ?? null, 'state' => $address['administrativeArea'] ?? null,
+            'country' => $address['regionCode'] ?? null, 'postal_code' => $address['postalCode'] ?? null,
+            'phone_number' => $item['phoneNumbers']['primaryPhone'] ?? null,
+            'website_url' => $item['websiteUri'] ?? null,
+            'profile_description' => $item['profile']['description'] ?? null,
+        ];
     }
 
     private function pages(string $url, string $key, string $token, array $query, string $api): array

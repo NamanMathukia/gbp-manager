@@ -1,0 +1,198 @@
+<?php
+namespace App\Services;
+
+use App\Models\GoogleAccountModel;
+use CodeIgniter\HTTP\CURLRequest;
+use RuntimeException;
+
+final class LiveBusinessProfile
+{
+    private const INFORMATION = 'https://mybusinessbusinessinformation.googleapis.com/v1/';
+    private const MY_BUSINESS = 'https://mybusiness.googleapis.com/v4/';
+    private const MASK = 'name,title,categories,storefrontAddress,phoneNumbers,websiteUri,profile';
+    private ?string $token = null;
+
+    public function __construct(private array $account, private ?CURLRequest $http = null)
+    {
+    }
+
+    public static function ownedBusiness(int $id, string $owner): ?array
+    {
+        return db_connect()->table('businesses')
+            ->select('businesses.*')->join('google_accounts', 'google_accounts.id = businesses.google_account_id')
+            ->where('google_accounts.owner_sub', $owner)->where('google_accounts.status', 'active')
+            ->where('businesses.id', $id)->get()->getRowArray();
+    }
+
+    public static function forBusiness(array $business, string $owner): self
+    {
+        $account = model(GoogleAccountModel::class)->where('owner_sub', $owner)->where('status', 'active')
+            ->find($business['google_account_id']);
+        if (!$account) {
+            throw new RuntimeException('Reconnect the Google account for this location.');
+        }
+        return new self($account);
+    }
+
+    public function location(array $business): array
+    {
+        return $this->mapLocation($this->request('GET', self::INFORMATION . $this->locationName($business),
+            ['readMask' => self::MASK]));
+    }
+
+    public function patchLocation(array $business, array $fields): array
+    {
+        $mapping = ['location_name' => 'title', 'website_url' => 'websiteUri', 'phone_number' => 'phoneNumbers.primaryPhone',
+            'profile_description' => 'profile.description'];
+        $body = ['name' => $this->locationName($business)];
+        $mask = [];
+        foreach ($fields as $field => $value) {
+            $path = $mapping[$field];
+            $mask[] = $path;
+            if ($field === 'profile_description') {
+                $body['profile'] = ['description' => $value];
+            } elseif ($field === 'phone_number') {
+                $body['phoneNumbers'] = ['primaryPhone' => $value];
+            } else {
+                $body[$path] = $value;
+            }
+        }
+        $this->request('PATCH', self::INFORMATION . $body['name'], ['updateMask' => implode(',', $mask)], $body);
+        return $this->location($business);
+    }
+
+    public function googleUpdates(array $business): array
+    {
+        $result = $this->request('GET', self::INFORMATION . $this->locationName($business) . ':googleUpdated',
+            ['readMask' => self::MASK]);
+        $map = [
+            'title' => 'location_name', 'websiteUri' => 'website_url', 'website_uri' => 'website_url',
+            'phoneNumbers' => 'phone_number', 'phoneNumbers.primaryPhone' => 'phone_number',
+            'phone_numbers' => 'phone_number', 'phone_numbers.primary_phone' => 'phone_number',
+            'profile' => 'profile_description', 'profile.description' => 'profile_description',
+        ];
+        $values = $this->mapLocation($result['location'] ?? []);
+        $changes = [];
+        foreach (explode(',', $result['diffMask'] ?? '') as $field) {
+            if (isset($map[$field])) {
+                $key = $map[$field];
+                $changes[$key] = $values[$key] ?? '';
+            }
+        }
+        return ['changes' => $changes, 'diff_mask' => $result['diffMask'] ?? '', 'pending_mask' => $result['pendingMask'] ?? ''];
+    }
+
+    public function reviews(array $business): array
+    {
+        $url = self::MY_BUSINESS . $this->parent($business) . '/reviews';
+        $reviews = [];
+        $seen = [];
+        $next = '';
+        do {
+            $query = ['pageSize' => 50];
+            if ($next !== '') {
+                $query['pageToken'] = $next;
+            }
+            $page = $this->request('GET', $url, $query);
+            array_push($reviews, ...($page['reviews'] ?? []));
+            $next = $page['nextPageToken'] ?? '';
+            if ($next !== '' && isset($seen[$next])) {
+                throw new RuntimeException('Google repeated a review page.');
+            }
+            $seen[$next] = true;
+        } while ($next !== '');
+        return $reviews;
+    }
+
+    public function reply(array $business, string $id, string $comment): array
+    {
+        if (!preg_match('/^[a-zA-Z0-9_-]{1,128}$/D', $id)) {
+            throw new RuntimeException('Reimport reviews to repair this review identifier.');
+        }
+        return $this->request('PUT', self::MY_BUSINESS . $this->parent($business) . '/reviews/' . $id . '/reply',
+            [], ['comment' => $comment]);
+    }
+
+    public function publish(array $business, array $post): string
+    {
+        $body = ['languageCode' => 'en', 'summary' => $post['summary'], 'topicType' => 'STANDARD'];
+        if ($post['media_type'] === 'PHOTO') {
+            $body['media'] = [['mediaFormat' => 'PHOTO', 'sourceUrl' => $post['media_url']]];
+        }
+        if (!empty($post['call_to_action_type']) && $post['call_to_action_type'] !== 'NONE') {
+            $body['callToAction'] = ['actionType' => $post['call_to_action_type']];
+            if ($post['call_to_action_type'] !== 'CALL') {
+                $body['callToAction']['url'] = $post['call_to_action_url'];
+            }
+        }
+        $result = $this->request('POST', self::MY_BUSINESS . $this->parent($business) . '/localPosts', [], $body);
+        if (!is_string($result['name'] ?? null) || $result['name'] === '') {
+            throw new RuntimeException('Google did not return a post identifier. Check the location before retrying.');
+        }
+        return $result['name'];
+    }
+
+    private function mapLocation(array $item): array
+    {
+        if (empty($item['name']) || empty($item['title'])) {
+            throw new RuntimeException('Google returned an incomplete location.');
+        }
+        return (new BusinessProfileDiscovery())->mapLocation($item);
+    }
+
+    private function locationName(array $business): string
+    {
+        if (!preg_match('#^locations/[0-9]+$#D', $business['google_location_id'] ?? '')) {
+            throw new RuntimeException('Import this location from Google first.');
+        }
+        return $business['google_location_id'];
+    }
+
+    private function parent(array $business): string
+    {
+        if (!preg_match('#^accounts/[0-9]+$#D', $business['google_parent'] ?? '')) {
+            throw new RuntimeException('Reimport locations to discover their Google Business Profile account.');
+        }
+        return $business['google_parent'] . '/' . $this->locationName($business);
+    }
+
+    private function accessToken(): string
+    {
+        if ($this->token !== null) {
+            return $this->token;
+        }
+
+        $auth = new GoogleAuthService();
+        if (strtotime($this->account['token_expires_at'] ?? '') < time() + 60) {
+            if (empty($this->account['refresh_token'])) {
+                throw new RuntimeException('Reconnect the Google account to renew access.');
+            }
+            $credentials = $auth->refreshAccessToken($this->account['refresh_token']);
+            $db = db_connect();
+            $db->table('google_accounts')->where('id', $this->account['id'])
+                ->where('owner_sub', $this->account['owner_sub'])->where('status', 'active')
+                ->where('access_token', $this->account['access_token'])->update($credentials);
+            if ($db->affectedRows() !== 1) {
+                throw new RuntimeException('The Google connection changed. Retry the operation.');
+            }
+            $this->account = array_replace($this->account, $credentials);
+        }
+        return $this->token = $auth->decryptToken($this->account['access_token']);
+    }
+
+    private function request(string $method, string $url, array $query, ?array $body = null): array
+    {
+        $options = ['headers' => ['Authorization' => 'Bearer ' . $this->accessToken(), 'Accept' => 'application/json'],
+            'query' => $query, 'http_errors' => false, 'allow_redirects' => false, 'connect_timeout' => 5, 'timeout' => 20];
+        if ($body !== null) {
+            $options['json'] = $body;
+        }
+        $response = ($this->http ?? single_service('curlrequest'))->request($method, $url, $options);
+        $status = $response->getStatusCode();
+        if ($status >= 300) {
+            throw BusinessProfileImportFailure::fromGoogle($status, $response->getBody(),
+                str_starts_with($url, self::INFORMATION) ? 'My Business Business Information API' : 'Google My Business API');
+        }
+        return json_decode($response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+    }
+}

@@ -8,6 +8,9 @@ use App\Models\ReviewModel;
 use App\Models\ChangeHistoryModel;
 use CodeIgniter\HTTP\ResponseInterface;
 use Throwable;
+use App\Services\LiveBusinessProfile;
+use App\Services\ReviewDraft;
+use App\Services\BusinessProfileImportFailure;
 
 class Reviews extends BaseController
 {
@@ -81,226 +84,133 @@ class Reviews extends BaseController
         }
     }
 
-    /**
-     * Submit a manual reply to a customer review.
-     *
-     * POST /api/v1/reviews/:id/reply
-     * Body: { "reply_comment": "string" }
-     */
+    public function import(int $businessId): ResponseInterface
+    {
+        $owner = session()->get('app_user')['sub'];
+        $business = LiveBusinessProfile::ownedBusiness($businessId, $owner);
+        if (!$business) {
+            return $this->result(404, 'Business profile not found.');
+        }
+
+        $db = db_connect();
+        $startedTransaction = false;
+        try {
+            $reviews = LiveBusinessProfile::forBusiness($business, $owner)->reviews($business);
+            $ratings = ['ONE' => 1, 'TWO' => 2, 'THREE' => 3, 'FOUR' => 4, 'FIVE' => 5];
+            $db->transException(true)->transStart();
+            $startedTransaction = true;
+            foreach ($reviews as $review) {
+                $rating = $ratings[$review['starRating'] ?? ''] ?? null;
+                if (!$rating || empty($review['reviewId']) || empty($review['createTime'])) {
+                    throw new \RuntimeException('Google returned an incomplete review.');
+                }
+                $reply = $review['reviewReply'] ?? [];
+                $date = new \DateTimeImmutable($review['createTime']);
+                $now = gmdate('Y-m-d H:i:s');
+                $data = [
+                    'business_id' => $businessId, 'google_review_id' => $review['reviewId'],
+                    'reviewer_name' => $review['reviewer']['displayName'] ?? 'Google user',
+                    'reviewer_photo_url' => $review['reviewer']['profilePhotoUrl'] ?? null,
+                    'star_rating' => $rating, 'comment' => $review['comment'] ?? null,
+                    'review_created_at' => gmdate('Y-m-d H:i:s', $date->getTimestamp()),
+                    'reply_comment' => $reply['comment'] ?? null,
+                    'reply_updated_at' => isset($reply['updateTime']) ? gmdate('Y-m-d H:i:s', strtotime($reply['updateTime'])) : null,
+                    'reply_status' => isset($reply['comment']) ? 'replied' : 'unanswered',
+                    'ai_eligible' => (int) ReviewModel::isEligibleForAiAutomation($rating), 'updated_at' => $now,
+                ];
+                $db->table('reviews')->updateFields(array_keys($data))->upsert($data + ['created_at' => $now]);
+            }
+            if (!$this->audit($business, 'reviews_imported', (string) $businessId, null, (string) count($reviews))
+                || !$db->transComplete()) {
+                throw new \RuntimeException('Review import could not be saved.');
+            }
+            return $this->result(200, 'Reviews imported.', ['imported' => count($reviews)]);
+        } catch (Throwable $error) {
+            if ($startedTransaction) {
+                $db->transRollback();
+                $db->resetTransStatus();
+            }
+            $message = $this->message($error);
+            $this->audit($business, 'reviews_imported', (string) $businessId, null, null, $message);
+            return $this->result(502, $message);
+        }
+    }
+
     public function reply(int $id): ResponseInterface
     {
+        $review = $this->reviewModel->find($id);
+        $owner = session()->get('app_user')['sub'];
+        $business = $review ? LiveBusinessProfile::ownedBusiness((int) $review['business_id'], $owner) : null;
+        if (!$business) {
+            return $this->result(404, 'Review not found.');
+        }
+        $comment = $this->request->getJSON(true)['reply_comment'] ?? null;
+        if (!is_string($comment) || trim($comment) === '' || strlen(trim($comment)) > 4096) {
+            return $this->result(422, 'Enter a reply of up to 4096 bytes.');
+        }
+        $db = db_connect();
+        $startedTransaction = false;
         try {
-            $review = $this->reviewModel->find($id);
-
-            if (!$review) {
-                return $this->response->setStatusCode(404)->setJSON([
-                    'success' => false,
-                    'message' => 'Review not found.',
-                    'data'    => null,
-                ]);
+            $response = LiveBusinessProfile::forBusiness($business, $owner)->reply($business, $review['google_review_id'], trim($comment));
+            $data = ['reply_comment' => $response['comment'] ?? trim($comment), 'reply_status' => 'replied',
+                'reply_updated_at' => gmdate('Y-m-d H:i:s', isset($response['updateTime']) ? strtotime($response['updateTime']) : time())];
+            $db->transException(true)->transStart();
+            $startedTransaction = true;
+            if (!$this->reviewModel->update($id, $data)
+                || !$this->audit($business, 'review_replied', (string) $id, $review['reply_comment'], $data['reply_comment'])
+                || !$db->transComplete()) {
+                throw new \RuntimeException('Could not save the review reply.');
             }
-
-            $rawInput = $this->request->getJSON(true) ?? $this->request->getRawInput();
-            $replyComment = trim((string) ($rawInput['reply_comment'] ?? ''));
-
-            if (empty($replyComment)) {
-                return $this->response->setStatusCode(422)->setJSON([
-                    'success' => false,
-                    'message' => 'Reply comment is required and cannot be empty.',
-                    'data'    => null,
-                ]);
+            return $this->result(200, 'Reply published to Google.', array_replace($review, $data));
+        } catch (Throwable $error) {
+            if ($startedTransaction) {
+                $db->transRollback();
+                $db->resetTransStatus();
             }
-
-            $now = gmdate('Y-m-d H:i:s');
-            $updateData = [
-                'reply_comment'    => $replyComment,
-                'reply_status'     => 'replied',
-                'reply_updated_at' => $now,
-            ];
-
-            if (!$this->reviewModel->update($id, $updateData)) {
-                return $this->response->setStatusCode(422)->setJSON([
-                    'success' => false,
-                    'message' => 'Failed to save review reply.',
-                    'data'    => $this->reviewModel->errors(),
-                ]);
-            }
-
-            // Find business for audit logging
-            $business = $this->businessModel->find($review['business_id']);
-
-            $this->historyModel->record([
-                'business_id'       => (int) $review['business_id'],
-                'google_account_id' => $business ? (int) $business['google_account_id'] : 0,
-                'action_type'       => 'review_reply',
-                'entity_type'       => 'review',
-                'entity_id'         => (string) $id,
-                'field_name'        => 'reply_comment',
-                'previous_value'    => $review['reply_comment'],
-                'new_value'         => $replyComment,
-                'status'            => 'success',
-                'created_at'        => $now,
-            ]);
-
-            $updatedReview = $this->reviewModel->find($id);
-
-            return $this->response->setJSON([
-                'success' => true,
-                'message' => 'Review reply published successfully.',
-                'data'    => $updatedReview,
-            ]);
-        } catch (Throwable $e) {
-            log_message('error', 'Review reply failed: ' . $e->getMessage());
-            return $this->response->setStatusCode(500)->setJSON([
-                'success' => false,
-                'message' => 'Failed to publish review reply.',
-                'data'    => null,
-            ]);
+            $message = $this->message($error);
+            $this->audit($business, 'review_replied', (string) $id, $review['reply_comment'], trim($comment), $message);
+            return $this->result(502, $message);
         }
     }
 
-    /**
-     * Test / Execute AI automated response engine.
-     *
-     * STRICT ARCHITECTURAL RULE:
-     * - AI automated replies are allowed strictly ONLY for 4-star and 5-star reviews.
-     * - Reviews rated 1, 2, or 3 stars must NEVER be automatically replied to under any condition.
-     *
-     * POST /api/v1/reviews/automate-test
-     * Body: {
-     *   "review_id": int (optional),
-     *   "star_rating": int (optional if review_id provided),
-     *   "comment": string (optional),
-     *   "dry_run": bool (default: true)
-     * }
-     */
     public function automateTest(): ResponseInterface
     {
+        $input = $this->request->getJSON(true) ?? [];
+        $id = filter_var($input['review_id'] ?? 0, FILTER_VALIDATE_INT);
+        $review = $id ? $this->reviewModel->find($id) : null;
+        if (!$review || !LiveBusinessProfile::ownedBusiness((int) $review['business_id'], session()->get('app_user')['sub'])) {
+            return $this->result(404, 'Review not found.');
+        }
+        if (!ReviewModel::isEligibleForAiAutomation((int) $review['star_rating'])) {
+            return $this->result(422, 'Automated drafts are only available for 4- and 5-star reviews.');
+        }
         try {
-            $rawInput = $this->request->getJSON(true) ?? $this->request->getRawInput();
-            $reviewId = isset($rawInput['review_id']) ? (int) $rawInput['review_id'] : null;
-            $dryRun   = isset($rawInput['dry_run']) ? (bool) $rawInput['dry_run'] : true;
-
-            $starRating = null;
-            $comment    = '';
-            $reviewer   = 'Valued Customer';
-            $review     = null;
-
-            if ($reviewId) {
-                $review = $this->reviewModel->find($reviewId);
-                if (!$review) {
-                    return $this->response->setStatusCode(404)->setJSON([
-                        'success' => false,
-                        'message' => 'Review not found.',
-                        'data'    => null,
-                    ]);
-                }
-                $starRating = (int) $review['star_rating'];
-                $comment    = (string) ($review['comment'] ?? '');
-                $reviewer   = (string) ($review['reviewer_name'] ?? 'Valued Customer');
-            } else {
-                $starRating = isset($rawInput['star_rating']) ? (int) $rawInput['star_rating'] : 0;
-                $comment    = (string) ($rawInput['comment'] ?? '');
-                $reviewer   = (string) ($rawInput['reviewer_name'] ?? 'Valued Customer');
-            }
-
-            // CRITICAL ENFORCEMENT: Check eligibility via ReviewModel
-            $isEligible = ReviewModel::isEligibleForAiAutomation($starRating);
-
-            if (!$isEligible) {
-                return $this->response->setStatusCode(422)->setJSON([
-                    'success'     => false,
-                    'eligible'    => false,
-                    'star_rating' => $starRating,
-                    'message'     => 'AI automation is strictly prohibited for reviews rated 1, 2, or 3 stars. These reviews require dedicated human handling and empathetic escalation.',
-                    'data'        => [
-                        'star_rating' => $starRating,
-                        'rule'        => 'AI automation permitted ONLY for 4-star and 5-star reviews.',
-                        'action'      => 'BLOCKED',
-                    ],
-                ]);
-            }
-
-            // For 4- and 5-star reviews: generate positive, tailored AI reply
-            $generatedReply = $this->generateAiReply($starRating, $reviewer, $comment);
-
-            // If not in dry_run mode and review_id is provided, persist reply to DB
-            if (!$dryRun && $reviewId) {
-                $now = gmdate('Y-m-d H:i:s');
-                $this->reviewModel->update($reviewId, [
-                    'reply_comment'      => $generatedReply,
-                    'reply_status'       => 'replied',
-                    'reply_updated_at'   => $now,
-                    'ai_reply_generated' => 1,
-                    'ai_replied_at'      => $now,
-                ]);
-
-                $business = $this->businessModel->find($review['business_id']);
-
-                $this->historyModel->record([
-                    'business_id'       => (int) $review['business_id'],
-                    'google_account_id' => $business ? (int) $business['google_account_id'] : 0,
-                    'action_type'       => 'ai_review_reply',
-                    'entity_type'       => 'review',
-                    'entity_id'         => (string) $reviewId,
-                    'field_name'        => 'reply_comment',
-                    'previous_value'    => $review['reply_comment'],
-                    'new_value'         => $generatedReply,
-                    'status'            => 'success',
-                    'created_at'        => $now,
-                ]);
-            }
-
-            return $this->response->setJSON([
-                'success'     => true,
-                'eligible'    => true,
-                'star_rating' => $starRating,
-                'dry_run'     => $dryRun,
-                'message'     => $dryRun
-                    ? 'AI automation test successful (Dry Run: no changes saved or published).'
-                    : 'AI automated reply generated and applied successfully.',
-                'data'        => [
-                    'star_rating'     => $starRating,
-                    'reviewer_name'   => $reviewer,
-                    'customer_review' => $comment,
-                    'generated_reply' => $generatedReply,
-                    'dry_run'         => $dryRun,
-                    'saved'           => (!$dryRun && $reviewId !== null),
-                ],
+            $draft = (new ReviewDraft())->generate((int) $review['star_rating']);
+            return $this->result(200, 'Dry-run draft generated. Review and submit it manually.', [
+                'dry_run' => true, 'draft' => $draft,
             ]);
-        } catch (Throwable $e) {
-            log_message('error', 'AI automation test failed: ' . $e->getMessage());
-            return $this->response->setStatusCode(500)->setJSON([
-                'success' => false,
-                'message' => 'AI automation failed: ' . $e->getMessage(),
-                'data'    => null,
-            ]);
+        } catch (Throwable) {
+            return $this->result(502, 'Could not generate a draft. You can still write a reply manually.');
         }
     }
 
-    /**
-     * Contextual prompt template for positive customer review reply generation.
-     */
-    private function generateAiReply(int $stars, string $name, string $comment): string
+    private function audit(array $business, string $action, string $id, ?string $previous, ?string $current, ?string $error = null): bool
     {
-        $templates5Star = [
-            "Thank you so much for the glowing 5-star review, {$name}! We are delighted to hear you had an exceptional experience with our team.",
-            "We truly appreciate your 5-star feedback, {$name}! Our entire team works hard to deliver top-notch service, and we look forward to welcoming you back.",
-            "Thank you, {$name}! Your 5-star recommendation means the world to our team. We look forward to serving you again soon!",
-        ];
+        return $this->historyModel->record([
+            'business_id' => $business['id'], 'google_account_id' => $business['google_account_id'],
+            'action_type' => $action, 'entity_type' => 'review', 'entity_id' => $id,
+            'previous_value' => $previous, 'new_value' => $current, 'status' => $error ? 'failed' : 'success', 'error_details' => $error,
+        ]);
+    }
 
-        $templates4Star = [
-            "Thank you for sharing your feedback, {$name}! We're thrilled you had a great experience, and we appreciate your support as we constantly strive for 5-star excellence.",
-            "Thanks for the 4-star review, {$name}! We are happy to know you enjoyed our service and look forward to seeing you again soon.",
-        ];
+    private function message(Throwable $error): string
+    {
+        return $error instanceof BusinessProfileImportFailure ? $error->getMessage()
+            : 'The Google operation could not be confirmed. Reimport reviews before retrying a reply.';
+    }
 
-        if ($stars === 5) {
-            $idx = abs(crc32($name . $comment)) % count($templates5Star);
-            return $templates5Star[$idx];
-        }
-
-        $idx = abs(crc32($name . $comment)) % count($templates4Star);
-        return $templates4Star[$idx];
+    private function result(int $status, string $message, ?array $data = null): ResponseInterface
+    {
+        return $this->response->setStatusCode($status)->setJSON(['success' => $status < 400, 'message' => $message, 'data' => $data]);
     }
 }
-

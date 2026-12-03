@@ -8,6 +8,8 @@ use App\Models\GoogleAccountModel;
 use App\Models\ChangeHistoryModel;
 use CodeIgniter\HTTP\ResponseInterface;
 use Throwable;
+use App\Services\LiveBusinessProfile;
+use App\Services\BusinessProfileImportFailure;
 
 class Businesses extends BaseController
 {
@@ -92,8 +94,9 @@ class Businesses extends BaseController
                 ]);
             }
 
-            // Profile writes remain disabled until the live Google patch endpoint is ready.
-            $fieldCapabilities = [];
+            // Limit editing to the fields this integration can patch.
+            $fieldCapabilities = array_fill_keys(['location_name', 'website_url', 'profile_description', 'phone_number'],
+                ['read' => true, 'write' => $business['account_status'] === 'active']);
 
             return $this->response->setJSON([
                 'success' => true,
@@ -113,216 +116,99 @@ class Businesses extends BaseController
         }
     }
 
-    /**
-     * Update supported business profile fields.
-     * Records an audit record for each changed field.
-     *
-     * PUT /api/v1/businesses/:id
-     */
     public function update(int $id): ResponseInterface
     {
+        $input = $this->request->getJSON(true);
+        $fields = is_array($input) ? array_intersect_key($input, array_flip(['location_name', 'website_url', 'profile_description', 'phone_number'])) : [];
+        if (!$fields || count($fields) !== count($input)) {
+            return $this->result(422, 'Choose supported profile fields to update.');
+        }
+        foreach ($fields as $key => $value) {
+            $limit = ['location_name' => 255, 'website_url' => 512, 'profile_description' => 750, 'phone_number' => 64][$key];
+            if (!is_string($value) || mb_strlen(trim($value)) > $limit
+                || ($key === 'location_name' && trim($value) === '')
+                || ($key === 'website_url' && trim($value) !== '' && (!filter_var(trim($value), FILTER_VALIDATE_URL)
+                    || !in_array(parse_url(trim($value), PHP_URL_SCHEME), ['http', 'https'], true)))) {
+                return $this->result(422, 'A profile field has an invalid value.');
+            }
+            $fields[$key] = trim($value);
+        }
+        return $this->refresh($id, $fields);
+    }
+
+    public function googleUpdates(int $id): ResponseInterface
+    {
+        $owner = session()->get('app_user')['sub'];
+        $business = LiveBusinessProfile::ownedBusiness($id, $owner);
+        if (!$business) {
+            return $this->result(404, 'Business profile not found.');
+        }
         try {
-            $existing = $this->businessModel->find($id);
-
-            if (!$existing) {
-                return $this->response->setStatusCode(404)->setJSON([
-                    'success' => false,
-                    'message' => 'Business profile not found.',
-                    'data'    => null,
-                ]);
-            }
-
-            $rawInput = $this->request->getJSON(true) ?? $this->request->getRawInput();
-
-            $updatableFields = [
-                'location_name',
-                'primary_category',
-                'address_line1',
-                'address_line2',
-                'city',
-                'state',
-                'postal_code',
-                'phone_number',
-                'website_url',
-                'profile_description',
-            ];
-
-            $updateData = [];
-            $changes    = [];
-
-            foreach ($updatableFields as $field) {
-                if (array_key_exists($field, $rawInput)) {
-                    $newVal = trim((string) $rawInput[$field]);
-                    $oldVal = (string) ($existing[$field] ?? '');
-
-                    if ($newVal !== $oldVal) {
-                        $updateData[$field] = $newVal;
-                        $changes[] = [
-                            'field' => $field,
-                            'old'   => $oldVal,
-                            'new'   => $newVal,
-                        ];
-                    }
-                }
-            }
-
-            if (empty($updateData)) {
-                return $this->response->setJSON([
-                    'success' => true,
-                    'message' => 'No field changes detected.',
-                    'data'    => $existing,
-                ]);
-            }
-
-            // Flag as pending sync until synced with Google
-            $updateData['sync_status'] = 'pending';
-
-            if (!$this->businessModel->update($id, $updateData)) {
-                return $this->response->setStatusCode(422)->setJSON([
-                    'success' => false,
-                    'message' => 'Validation failed on update.',
-                    'data'    => $this->businessModel->errors(),
-                ]);
-            }
-
-            // Record audit log entries in change_history
-            foreach ($changes as $c) {
-                $this->historyModel->record([
-                    'business_id'       => $id,
-                    'google_account_id' => $existing['google_account_id'],
-                    'action_type'       => 'profile_update',
-                    'entity_type'       => 'business',
-                    'entity_id'         => (string) $id,
-                    'field_name'        => $c['field'],
-                    'previous_value'    => $c['old'],
-                    'new_value'         => $c['new'],
-                    'status'            => 'success',
-                ]);
-            }
-
-            $updatedBusiness = $this->businessModel->find($id);
-
-            return $this->response->setJSON([
-                'success' => true,
-                'message' => 'Business profile updated successfully. Ready for synchronization.',
-                'data'    => $updatedBusiness,
-            ]);
-        } catch (Throwable $e) {
-            log_message('error', 'Business update failed: ' . $e->getMessage());
-            return $this->response->setStatusCode(500)->setJSON([
-                'success' => false,
-                'message' => 'Failed to update business profile.',
-                'data'    => null,
-            ]);
+            return $this->result(200, 'Google updates retrieved.', LiveBusinessProfile::forBusiness($business, $owner)->googleUpdates($business));
+        } catch (Throwable $error) {
+            return $this->result(502, $error instanceof BusinessProfileImportFailure ? $error->getMessage() : 'Google updates are unavailable.');
         }
     }
 
-    /**
-     * Trigger manual in-page synchronization for a business.
-     *
-     * POST /api/v1/businesses/:id/sync
-     */
     public function sync(int $id): ResponseInterface
     {
-        try {
-            $business = $this->businessModel->find($id);
-
-            if (!$business) {
-                return $this->response->setStatusCode(404)->setJSON([
-                    'success' => false,
-                    'message' => 'Business profile not found.',
-                    'data'    => null,
-                ]);
-            }
-
-            $account = $this->accountModel->find($business['google_account_id']);
-
-            if (!$account) {
-                $this->businessModel->update($id, [
-                    'sync_status' => 'error',
-                    'sync_error'  => 'Associated Google account is no longer connected.',
-                ]);
-
-                return $this->response->setStatusCode(400)->setJSON([
-                    'success' => false,
-                    'message' => 'Synchronization failed: Google Account not connected.',
-                    'data'    => ['sync_status' => 'error'],
-                ]);
-            }
-
-            // Execute sync
-            $now = gmdate('Y-m-d H:i:s');
-            $this->businessModel->update($id, [
-                'sync_status'  => 'synced',
-                'last_sync_at' => $now,
-                'sync_error'   => null,
-            ]);
-
-            // Record audit trail
-            $this->historyModel->record([
-                'business_id'       => $id,
-                'google_account_id' => $account['id'],
-                'action_type'       => 'sync',
-                'entity_type'       => 'business',
-                'entity_id'         => (string) $id,
-                'field_name'        => 'all_fields',
-                'previous_value'    => 'pending',
-                'new_value'         => 'synced',
-                'status'            => 'success',
-                'created_at'        => $now,
-            ]);
-
-            return $this->response->setJSON([
-                'success' => true,
-                'message' => 'Synchronization completed successfully.',
-                'data'    => [
-                    'business_id'  => $id,
-                    'sync_status'  => 'synced',
-                    'last_sync_at' => $now,
-                ],
-            ]);
-        } catch (Throwable $e) {
-            log_message('error', 'Business sync failed: ' . $e->getMessage());
-            return $this->response->setStatusCode(500)->setJSON([
-                'success' => false,
-                'message' => 'Synchronization failed: ' . $e->getMessage(),
-                'data'    => null,
-            ]);
-        }
+        return $this->refresh($id);
     }
 
-    /**
-     * Get latest sync status and diagnostics for in-page display.
-     *
-     * GET /api/v1/businesses/:id/sync-status
-     */
     public function syncStatus(int $id): ResponseInterface
     {
+        $business = LiveBusinessProfile::ownedBusiness($id, session()->get('app_user')['sub']);
+        return $business
+            ? $this->result(200, 'Sync status retrieved.', array_intersect_key($business, array_flip(['id', 'sync_status', 'last_sync_at', 'sync_error'])))
+            : $this->result(404, 'Business profile not found.');
+    }
+
+    private function refresh(int $id, array $fields = []): ResponseInterface
+    {
+        $owner = session()->get('app_user')['sub'];
+        $business = LiveBusinessProfile::ownedBusiness($id, $owner);
+        if (!$business) {
+            return $this->result(404, 'Business profile not found.');
+        }
+        $db = db_connect();
+        $startedTransaction = false;
         try {
-            $business = $this->businessModel
-                ->select('id, location_name, sync_status, last_sync_at, sync_error')
-                ->find($id);
-
-            if (!$business) {
-                return $this->response->setStatusCode(404)->setJSON([
-                    'success' => false,
-                    'message' => 'Business profile not found.',
-                    'data'    => null,
-                ]);
+            $google = LiveBusinessProfile::forBusiness($business, $owner);
+            $profile = $fields ? $google->patchLocation($business, $fields) : $google->location($business);
+            $updated = $profile + ['sync_status' => 'synced', 'last_sync_at' => gmdate('Y-m-d H:i:s'), 'updated_at' => gmdate('Y-m-d H:i:s'), 'sync_error' => null];
+            $db->transException(true)->transStart();
+            $startedTransaction = true;
+            $db->table('businesses')->where('id', $id)->update($updated);
+            if (!$this->audit($business, $fields ? 'profile_updated' : 'profile_synced', $profile, null)
+                || !$db->transComplete()) {
+                throw new \RuntimeException('Could not save the profile audit.');
             }
-
-            return $this->response->setJSON([
-                'success' => true,
-                'message' => 'Sync status retrieved.',
-                'data'    => $business,
-            ]);
-        } catch (Throwable $e) {
-            return $this->response->setStatusCode(500)->setJSON([
-                'success' => false,
-                'message' => 'Failed to retrieve sync status.',
-                'data'    => null,
-            ]);
+            return $this->result(200, 'Profile synchronized with Google.', array_replace($business, $updated));
+        } catch (Throwable $error) {
+            if ($startedTransaction) {
+                $db->transRollback();
+                $db->resetTransStatus();
+            }
+            $message = $error instanceof BusinessProfileImportFailure ? $error->getMessage()
+                : 'The operation could not be confirmed. Sync the profile before retrying an edit.';
+            $db->table('businesses')->where('id', $id)->update(['sync_status' => 'error', 'sync_error' => $message, 'updated_at' => gmdate('Y-m-d H:i:s')]);
+            $this->audit($business, $fields ? 'profile_updated' : 'profile_synced', $fields, $message);
+            return $this->result(502, $message);
         }
     }
-}
 
+    private function audit(array $business, string $action, array $new, ?string $error): bool
+    {
+        return $this->historyModel->record([
+            'business_id' => $business['id'], 'google_account_id' => $business['google_account_id'],
+            'action_type' => $action, 'entity_type' => 'business', 'entity_id' => (string) $business['id'],
+            'field_name' => 'profile', 'previous_value' => json_encode(array_intersect_key($business, $new)),
+            'new_value' => json_encode($new), 'status' => $error ? 'failed' : 'success', 'error_details' => $error,
+        ]);
+    }
+
+    private function result(int $status, string $message, ?array $data = null): ResponseInterface
+    {
+        return $this->response->setStatusCode($status)->setJSON(['success' => $status < 400, 'message' => $message, 'data' => $data]);
+    }
+}

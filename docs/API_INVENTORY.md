@@ -1,27 +1,34 @@
 # API Inventory
 
-All API endpoints are prefixed with `/api/v1` and return uniform JSON envelopes.
+API paths below are relative to `/api/v1`. Workspace requests use the application session cookie. POST, PUT and DELETE also require the session-specific `X-CSRF-Token` returned by `GET /auth/me`.
 
-| Endpoint | Method | Purpose | Auth | Status | Postman Status |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `/api/v1/health` | GET | Health check & DB reachability ping | Public | Active (Phase 0) | Verified (Passed) |
-| `/api/v1/dashboard/summary` | GET | Aggregates the 5 mandatory dashboard metrics | App | Active (Phase 5) | Verified (Passed) |
-| `/api/v1/accounts` | GET | List connected Google accounts | App | Active (Phase 3) | Verified (Passed) |
-| `/api/v1/accounts/oauth-url` | GET | Generate Google OAuth consent URL | App | Active (Phase 3) | Verified (Passed) |
-| `/api/v1/accounts/callback` | GET | Handle Google OAuth code exchange | App | Active (Phase 3) | Verified (Passed) |
-| `/api/v1/accounts/:id` | DELETE | Disconnect account & revoke token | App | Active (Phase 3) | Verified (Passed) |
-| `/api/v1/businesses` | GET | List authorized business profiles | App | Active (Phase 4) | Verified (Passed) |
-| `/api/v1/businesses/:id` | GET | Fetch single business detail & capabilities | App | Active (Phase 4) | Verified (Passed) |
-| `/api/v1/businesses/:id` | PUT | Update supported business fields | App | Active (Phase 4) | Verified (Passed) |
-| `/api/v1/businesses/:id/sync` | POST | Trigger manual sync for business | App | Active (Phase 4) | Verified (Passed) |
-| `/api/v1/businesses/:id/sync-status` | GET | Get latest sync run status & errors | App | Active (Phase 4) | Verified (Passed) |
-| `/api/v1/reviews` | GET | List reviews with filters (business, rating) | App | Active (Phase 6) | Verified (Passed) |
-| `/api/v1/reviews/:id/reply` | POST | Submit manual review reply | App | Active (Phase 6) | Verified (Passed) |
-| `/api/v1/reviews/automate-test` | POST | Test AI reply eligibility (4/5★ only) | App | Active (Phase 6) | Verified (Passed) |
-| `/api/v1/posts` | GET | List posts & scheduled updates | App | Active (Phase 7) | Verified (Passed) |
-| `/api/v1/posts` | POST | Create & schedule multi-location update | App | Active (Phase 7) | Verified (Passed) |
-| `/api/v1/posts/:id` | DELETE | Cancel/delete scheduled post | App | Active (Phase 7) | Verified (Passed) |
-| `/api/v1/posts/:id/publish-now` | POST | Immediately dispatch post to destinations | App | Active (Phase 7) | Verified (Passed) |
-| `/api/v1/change-history` | GET | List audit trail logs with filtering | App | Active (Phase 8) | Verified (Passed) |
-| `/api/v1/settings` | GET | Fetch application configuration | App | Active (Phase 9) | Verified (Passed) |
-| `/api/v1/settings` | PUT | Update application settings | App | Active (Phase 9) | Verified (Passed) |
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/health` | Public health and database check |
+| GET | `/auth/google` | Start browser sign-in with Google |
+| GET | `/auth/google/callback` | Verify Google's identity response and establish a session |
+| GET | `/auth/me` | Read signed-in identity and CSRF token |
+| POST | `/auth/logout` | End the app session |
+| GET | `/dashboard/summary` | Read workspace metrics and recent activity |
+| GET | `/accounts` | List the user's connected Google accounts |
+| GET | `/accounts/oauth-url`, `/accounts/oauth-redirect` | Start Business Profile consent |
+| GET | `/accounts/callback` | Save the Business Profile authorization |
+| DELETE | `/accounts/:id` | Disconnect and remove credentials from this workspace |
+| POST | `/accounts/:id/import` | Discover and import locations from Google |
+| GET | `/businesses`, `/businesses/:id` | List and inspect authorized locations |
+| PUT | `/businesses/:id` | Update name, phone, website or description on Google using a field mask |
+| POST | `/businesses/:id/sync` | Pull the current Google profile and record the result |
+| GET | `/businesses/:id/sync-status` | Read sync status and errors |
+| GET | `/businesses/:id/google-updates` | Inspect suggested Google changes and pending fields |
+| POST | `/businesses/:id/reviews/import` | Import paginated reviews and replies from Google |
+| GET | `/reviews` | List workspace reviews, optionally filtered by location, rating or reply status |
+| POST | `/reviews/:id/reply` | Publish a manually submitted reply |
+| POST | `/reviews/automate-test` | Preview a draft for an owned review rated 4 or 5 stars |
+| GET | `/posts` | List workspace posts with per-location publication status |
+| POST | `/posts` | Save a multi-location draft or schedule it using ISO 8601 |
+| DELETE | `/posts/:id` | Cancel an unpublished draft or scheduled post |
+| POST | `/posts/:id/publish-now` | Publish an unpublished post to its Google locations |
+| GET | `/change-history` | Read workspace audit records |
+| GET, PUT | `/settings` | Read or save the workspace's scheduled synchronization preferences |
+
+The **Live workspace session and import** and **Live workflows** folders contain the current Postman requests. The OAuth callback routes are browser-driven. Local PHPUnit tests cover session protection, workspace isolation, database behavior and Google request construction with mocked responses. Live operations still need end-to-end checks using an approved Google Cloud project and an authorized location.

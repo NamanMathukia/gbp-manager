@@ -198,3 +198,8 @@ dialog .checkbox { display: flex; align-items: center; gap: 8px; }
 }
 
 .post-destination { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 10px; }
+
+.workflow-form { display: grid; gap: 14px; padding: 22px; }
+.workflow-form label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.workflow-form .choice { display: flex; align-items: center; gap: 8px; }
+.workflow-form .choice input { width: 16px; min-height: 16px; }

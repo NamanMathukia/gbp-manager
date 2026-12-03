@@ -145,3 +145,13 @@
 - The Postman collection has a Live workspace session and import folder. Complete sign-in in the browser and use its localhost session in Postman's cookie jar. Keep session credentials local and use the session request to populate the CSRF token before writes.
 
 - Location import now distinguishes Google API enablement, OAuth permission, zero quota and rate limits when Google supplies the corresponding error details. The import error appears on the affected Google account card.
+
+## Live profile, review and publishing workflows — 2026-12-03
+
+- Run `php spark migrate` before using the live workflows. A second import of any previously imported location records its Google Business Profile account resource, which reviews and posts require.
+- Business Detail supports pulling the current Google profile and writing name, website, phone and description. It also shows Google-suggested changes for review. Google determines whether an individual account or profile can accept a particular edit. Change History records the results.
+- Import reviews from Business Detail and reply from Reviews. Draft previews use eligible 4- or 5-star ratings only and never dispatch replies. Adding `openai.apiKey` and `openai.reviewModel` in the backend environment enables AI-generated previews. With no model configured, previews use a template. The model receives only the rating.
+- Business posts support drafts, scheduled or manual publishing, text and optional photos, plus per-location outcomes. Local drafts and scheduled posts can be cancelled. Published posts must be managed separately. A post whose Google dispatch cannot be confirmed should be checked in Google before rescheduling to avoid duplicates.
+- Workspace Settings can opt into scheduled pulls and set their interval. To process schedules on Windows, configure Task Scheduler to run `php spark gbp:sync` and `php spark gbp:publish-posts` regularly with the backend directory as their working directory. Starting the web server alone does not run these commands in the background.
+- Postman's Live workflows folder contains the current requests. Run write requests individually against a location explicitly approved for testing. Google Business Profile API approval is still required for the Google end-to-end smoke test.
+- Verification completed locally with 37 backend tests (142 assertions). No live Google profile, reply or post was changed during verification.

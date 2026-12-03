@@ -29,30 +29,33 @@ $routes->group('api/v1', static function (RouteCollection $routes): void {
     // Businesses & In-Page Synchronization
     $routes->get('businesses', 'Api\V1\Businesses::index', ['filter' => 'workspace']);
     $routes->get('businesses/(:num)', 'Api\V1\Businesses::show/$1', ['filter' => 'workspace']);
-    $routes->put('businesses/(:num)', 'Api\V1\Businesses::update/$1', ['filter' => 'workspace:pending']);
-    $routes->post('businesses/(:num)/sync', 'Api\V1\Businesses::sync/$1', ['filter' => 'workspace:pending']);
-    $routes->get('businesses/(:num)/sync-status', 'Api\V1\Businesses::syncStatus/$1', ['filter' => 'workspace:pending']);
+    $routes->put('businesses/(:num)', 'Api\V1\Businesses::update/$1', ['filter' => 'workspace']);
+    $routes->post('businesses/(:num)/sync', 'Api\V1\Businesses::sync/$1', ['filter' => 'workspace']);
+    $routes->get('businesses/(:num)/google-updates', 'Api\V1\Businesses::googleUpdates/$1', ['filter' => 'workspace']);
+    $routes->get('businesses/(:num)/sync-status', 'Api\V1\Businesses::syncStatus/$1', ['filter' => 'workspace']);
 
     // Dashboard Overview
     $routes->get('dashboard/summary', 'Api\V1\Dashboard::summary', ['filter' => 'workspace']);
 
+
+    $routes->post('businesses/(:num)/reviews/import', 'Api\V1\Reviews::import/$1', ['filter' => 'workspace']);
     // Reviews & Filtered AI Automation Engine
     $routes->get('reviews', 'Api\V1\Reviews::index', ['filter' => 'workspace']);
-    $routes->post('reviews/(:num)/reply', 'Api\V1\Reviews::reply/$1', ['filter' => 'workspace:pending']);
-    $routes->post('reviews/automate-test', 'Api\V1\Reviews::automateTest', ['filter' => 'workspace:pending']);
+    $routes->post('reviews/(:num)/reply', 'Api\V1\Reviews::reply/$1', ['filter' => 'workspace']);
+    $routes->post('reviews/automate-test', 'Api\V1\Reviews::automateTest', ['filter' => 'workspace']);
 
     // Business Posts & Multi-Location Scheduling
-    $routes->get('posts', 'Api\V1\Posts::index', ['filter' => 'workspace:pending']);
-    $routes->post('posts', 'Api\V1\Posts::create', ['filter' => 'workspace:pending']);
-    $routes->delete('posts/(:num)', 'Api\V1\Posts::delete/$1', ['filter' => 'workspace:pending']);
-    $routes->post('posts/(:num)/publish-now', 'Api\V1\Posts::publishNow/$1', ['filter' => 'workspace:pending']);
+    $routes->get('posts', 'Api\V1\Posts::index', ['filter' => 'workspace']);
+    $routes->post('posts', 'Api\V1\Posts::create', ['filter' => 'workspace']);
+    $routes->delete('posts/(:num)', 'Api\V1\Posts::delete/$1', ['filter' => 'workspace']);
+    $routes->post('posts/(:num)/publish-now', 'Api\V1\Posts::publishNow/$1', ['filter' => 'workspace']);
 
     // Change History & Audit Trail
     $routes->get('change-history', 'Api\V1\ChangeHistory::index', ['filter' => 'workspace']);
 
     // Application Settings
-    $routes->get('settings', 'Api\V1\Settings::index', ['filter' => 'workspace:pending']);
-    $routes->put('settings', 'Api\V1\Settings::update', ['filter' => 'workspace:pending']);
+    $routes->get('settings', 'Api\V1\Settings::index', ['filter' => 'workspace']);
+    $routes->put('settings', 'Api\V1\Settings::update', ['filter' => 'workspace']);
 
     // CORS preflight handler for any API v1 route
     $routes->options('(:any)', static function () {

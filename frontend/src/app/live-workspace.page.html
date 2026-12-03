@@ -71,7 +71,7 @@
       @if (business(); as location) {
         <a class="text-link back-link" routerLink="/businesses">All business locations</a>
         <section class="panel">
-          <div class="panel-heading"><div><h2>{{ location.location_name }}</h2><p>{{ location.primary_category }}</p></div><a class="button" routerLink="/change-history" [queryParams]="{ business: location.id }">View history</a></div>
+          <div class="panel-heading"><div><h2>{{ location.location_name }}</h2><p>{{ location.primary_category }}</p></div><div class="actions"><button type="button" [disabled]="connecting()" (click)="editProfile(location)">Edit profile</button><a class="button" routerLink="/change-history" [queryParams]="{ business: location.id }">View history</a></div></div>
           <dl class="details-grid profile-details">
             <div><dt>Location</dt><dd>{{ location.address_line1 }} {{ location.city }}</dd></div>
             <div><dt>Phone</dt><dd>{{ location.phone_number || '—' }}</dd></div>
@@ -79,13 +79,40 @@
             <div><dt>Last successful sync</dt><dd>{{ (location.last_sync_at | date:'MMM d, h:mm a') || 'Never' }}</dd></div>
           </dl>
         </section>
+        @if (profileDraft; as draft) {
+          <form class="panel workflow-form" (ngSubmit)="saveProfile(location.id)">
+            <h2>Edit profile</h2>
+            <label>Business name <input name="title" required maxlength="255" [(ngModel)]="draft.location_name"></label>
+            <label>Website <input name="website" type="url" maxlength="512" [(ngModel)]="draft.website_url"></label>
+            <label>Phone <input name="phone" type="tel" maxlength="64" [(ngModel)]="draft.phone_number"></label>
+            <label>Description <textarea name="description" maxlength="750" rows="4" [(ngModel)]="draft.profile_description"></textarea></label>
+            <div class="actions"><button type="button" (click)="profileDraft = null">Cancel</button><button type="submit" class="primary" [disabled]="connecting()">Save to Google</button></div>
+          </form>
+        }
+        <section class="panel">
+          <div class="panel-heading">
+            <div><h2>Synchronization</h2><p>Status: {{ location.sync_status }}</p>@if (location.sync_error) { <p>{{ location.sync_error }}</p> }</div>
+            <div class="actions"><button type="button" [disabled]="connecting()" (click)="syncProfile(location.id)">Pull latest profile</button><button type="button" [disabled]="connecting()" (click)="checkGoogleUpdates(location.id)">Check suggested updates</button><button type="button" [disabled]="connecting()" (click)="importReviews(location.id)">Import reviews</button></div>
+          </div>
+        </section>
+        @if (googleUpdates(); as updates) {
+          <section class="panel workflow-form">
+            <h3>Google suggested updates</h3>
+            <p>{{ updates.diff_mask ? 'Changed fields: ' + updates.diff_mask : 'Google reports no suggested updates.' }}</p>
+            @if (updates.pending_mask) { <p>Pending on Google: {{ updates.pending_mask }}</p> }
+            @if (updates.changes.location_name !== undefined || updates.changes.website_url !== undefined || updates.changes.phone_number !== undefined || updates.changes.profile_description !== undefined) {
+              <div class="actions"><button type="button" (click)="reviewGoogleUpdates(location)">Review supported changes</button></div>
+            }
+          </section>
+        }
       } @else if (!error()) {
         <section class="panel">
-          <div class="panel-heading"><div><h2>All Business Locations</h2><p>Locations imported from your connected accounts.</p></div><span class="count">{{ businesses().length }} businesses</span></div>
+          <div class="panel-heading"><div><h2>All Business Locations</h2><p>Locations imported from your connected accounts.</p></div><span class="count">{{ visibleBusinesses.length }} businesses</span></div>
+          <div class="filters review-filters"><label>Sync status <select [(ngModel)]="locationSyncStatus"><option value="">All statuses</option><option value="synced">Synced</option><option value="pending">Pending</option><option value="error">Sync issue</option></select></label></div>
           <div class="table-scroll" role="region" aria-label="Business locations" tabindex="0">
             <table><thead><tr><th>Business</th><th>Category</th><th>Location</th><th>Google account</th><th>Sync status</th></tr></thead>
               <tbody>
-                @for (location of businesses(); track location.id) {
+                @for (location of visibleBusinesses; track location.id) {
                   <tr><td><a class="identity" routerLink="/businesses" [queryParams]="{ location: location.id }"><strong>{{ location.location_name }}</strong></a></td><td>{{ location.primary_category }}</td><td>{{ location.city }}</td><td>{{ location.account_email }}</td><td><span class="badge">{{ location.sync_status }}</span></td></tr>
                 } @empty { <tr><td colspan="5" class="empty">No matching locations. <a class="text-link" routerLink="/google-accounts">Manage connections</a></td></tr> }
               </tbody>
@@ -93,14 +120,55 @@
           </div>
         </section>
       }
+      @if ((!business() && !error()) || showPosts) {
+        <section class="panel">
+          <div class="panel-heading"><div><h2>Business posts</h2><p>Schedule updates to your business locations.</p></div><button type="button" (click)="loadPosts()" [disabled]="connecting()">{{ showPosts ? 'Hide posts' : 'Manage posts' }}</button></div>
+          @if (showPosts) {
+            <form class="workflow-form" (ngSubmit)="createPost()">
+              <h3>New post</h3>
+              <label>Post text <textarea name="summary" rows="3" required maxlength="1500" [(ngModel)]="postDraft.summary"></textarea></label>
+              <label>Schedule (optional, local time) <input name="scheduledAt" type="datetime-local" [(ngModel)]="postDraft.time"></label>
+              <label>Public photo URL (optional) <input name="photo" type="url" [(ngModel)]="postDraft.photo"></label>
+              <label>Call to action
+                <select name="action" [(ngModel)]="postDraft.action">
+                  <option value="NONE">None</option><option value="LEARN_MORE">Learn more</option><option value="BOOK">Book</option><option value="ORDER">Order</option><option value="SHOP">Shop</option><option value="SIGN_UP">Sign up</option><option value="CALL">Call</option>
+                </select>
+              </label>
+              @if (postDraft.action !== 'NONE' && postDraft.action !== 'CALL') { <label>Action URL <input name="actionUrl" type="url" required [(ngModel)]="postDraft.actionUrl"></label> }
+              <fieldset><legend>Locations</legend>
+                @for (location of visibleBusinesses; track location.id) {
+                  <label class="choice"><input type="checkbox" [checked]="selectedLocations.has(location.id)" (change)="setLocation(location.id, $any($event.target).checked)">{{ location.location_name }}</label>
+                }
+              </fieldset>
+              <div class="actions"><button type="submit" class="primary" [disabled]="connecting() || !selectedLocations.size || !postDraft.summary.trim()">{{ postDraft.time ? 'Schedule post' : 'Save draft' }}</button></div>
+            </form>
+            @for (post of posts(); track post.id) {
+              <article class="post-row">
+                <div><strong>{{ post.summary }}</strong><p>{{ post.status }} @if (post.scheduled_at) { · {{ post.scheduled_at + 'Z' | date:'MMM d, h:mm a' }} }</p>
+                  @for (destination of post.destinations; track destination.id) {
+                    <p>{{ destination.location_name }} · {{ post.status === 'cancelled' ? 'cancelled' : destination.status }} @if (destination.error_message) { · {{ destination.error_message }} }</p>
+                  }
+                </div>
+                @if (post.status === 'draft' || post.status === 'scheduled') {
+                  <div class="actions compact"><button type="button" [disabled]="connecting()" (click)="publishPost(post.id)">Publish now</button><button type="button" [disabled]="connecting()" (click)="cancelPost(post.id)">Cancel post</button></div>
+                }
+              </article>
+            }
+          }
+        </section>
+      }
     }
     @case ('change-history') {
       <section class="panel">
-        <div class="panel-heading"><div><h2>Profile change history</h2><p>Recent activity in your workspace.</p></div></div>
+        <div class="panel-heading"><div><h2>Profile change history</h2><p>Recent activity in your workspace.</p></div><button type="button" [disabled]="!visibleChanges.length" (click)="exportHistory()">Export CSV</button></div>
+        <div class="filters review-filters">
+          <label>Search <input placeholder="Business, change or field" [(ngModel)]="historySearch"></label>
+          <label>Status <select [(ngModel)]="historyStatus"><option value="">All statuses</option><option value="success">Success</option><option value="failed">Failed</option><option value="pending">Pending</option></select></label>
+        </div>
         <div class="table-scroll" role="region" aria-label="Change history" tabindex="0">
           <table><thead><tr><th>Timestamp</th><th>Business</th><th>Change</th><th>Previous value</th><th>New value</th><th>Status</th></tr></thead>
             <tbody>
-              @for (change of changes(); track change.id) {
+              @for (change of visibleChanges; track change.id) {
                 <tr><td>{{ change.created_at | date:'MMM d, h:mm a' }}</td><td><strong>{{ change.location_name || 'Google account' }}</strong></td><td>{{ change.action_type.replaceAll('_', ' ') }}</td><td><details><summary>Before</summary>{{ change.previous_value || '—' }}</details></td><td><details><summary>After</summary>{{ change.new_value || '—' }}</details></td><td><span class="badge">{{ change.status }}</span></td></tr>
               } @empty { <tr><td colspan="6" class="empty">No recorded changes.</td></tr> }
             </tbody>
@@ -111,13 +179,41 @@
     @case ('reviews') {
       <section class="panel">
         <div class="panel-heading"><div><h2>Review inbox</h2><p>Customer feedback for your connected business locations.</p></div></div>
-        @for (review of reviews(); track review.id) {
-          <article class="review-row"><div><strong>{{ review.reviewer_name }}</strong><p>{{ review.location_name }}</p></div><div><strong>{{ review.star_rating }} / 5</strong><p>{{ review.comment }}</p></div><span class="badge">{{ review.reply_status }}</span></article>
-        } @empty { <p class="empty">No customer reviews have been imported.</p> }
+        <div class="filters review-filters">
+          <label>Rating <select [(ngModel)]="reviewRating"><option [ngValue]="0">All ratings</option>@for (rating of [5, 4, 3, 2, 1]; track rating) { <option [ngValue]="rating">{{ rating }}</option> }</select></label>
+          <label>Reply status <select [(ngModel)]="reviewReplyStatus"><option value="">All statuses</option><option value="unanswered">Awaiting reply</option><option value="replied">Replied</option></select></label>
+        </div>
+        @for (review of visibleReviews; track review.id) {
+          <article class="review-row"><div><strong>{{ review.reviewer_name }}</strong><p>{{ review.location_name }}</p></div><div><strong>{{ review.star_rating }} / 5</strong><p>{{ review.comment }}</p></div><div class="actions compact">
+            @if (review.ai_eligible) { <button type="button" [disabled]="connecting()" (click)="previewReply(review)">Preview draft</button> }
+            <button type="button" [disabled]="connecting()" (click)="editReply(review)">{{ review.reply_comment ? 'Edit reply' : 'Reply' }}</button>
+          </div></article>
+          @if (review.reply_comment) { <p class="inset"><strong>Business reply</strong> {{ review.reply_comment }}</p> }
+          @if (replyDrafts[review.id] !== undefined) {
+            <form class="workflow-form" (ngSubmit)="saveReply(review.id)">
+              <label>Reply to {{ review.reviewer_name }} <textarea name="reply" rows="3" maxlength="4096" required [(ngModel)]="replyDrafts[review.id]"></textarea></label>
+              <div class="actions"><button type="button" (click)="cancelReply(review.id)">Cancel</button><button type="submit" class="primary" [disabled]="connecting() || !replyDrafts[review.id]?.trim()">Publish reply</button></div>
+            </form>
+          }
+        } @empty { <p class="empty">No customer reviews match this view.</p> }
       </section>
     }
     @case ('settings') {
-      <section class="panel"><div class="panel-heading"><div><h2>Workspace preferences</h2><p>Settings are unavailable in this release.</p></div></div></section>
+            @if (settingsReady()) {
+        <form class="panel workflow-form" (ngSubmit)="saveSettings()">
+          <h2>Workspace preferences</h2>
+          <label class="choice"><input type="checkbox" name="autoSync" [(ngModel)]="settings.auto_sync_enabled">Automatically pull Google profile updates</label>
+          <label>Synchronization interval
+            <select name="syncInterval" [(ngModel)]="settings.sync_interval_minutes">
+              @for (minutes of [15, 30, 60, 120, 360, 1440]; track minutes) {
+                <option [ngValue]="minutes">{{ minutes }} minutes</option>
+              }
+            </select>
+          </label>
+          <p>Review drafts are available for 4- and 5-star reviews. A reply is published only after you submit it.</p>
+          <div class="actions"><button class="primary" type="submit" [disabled]="connecting()">Save settings</button></div>
+        </form>
+      }
     }
   }
   }

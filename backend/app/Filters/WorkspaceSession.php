@@ -28,12 +28,6 @@ final class WorkspaceSession implements FilterInterface
                 ]);
             }
         }
-
-        if (in_array('pending', $arguments ?? [], true)) {
-            return $response->setStatusCode(503)->setJSON([
-                'success' => false, 'message' => 'This operation is pending live Business Profile integration.', 'data' => null,
-            ]);
-        }
     }
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null): void

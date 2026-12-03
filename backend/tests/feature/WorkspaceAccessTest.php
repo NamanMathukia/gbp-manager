@@ -32,10 +32,10 @@ final class WorkspaceAccessTest extends CIUnitTestCase
         }
     }
 
-    public function testBusinessWritesArePausedUntilLiveIntegration(): void
+    public function testBusinessWritesRejectLocationsOutsideTheWorkspace(): void
     {
         $this->withSession($this->identity())->withHeaders(['X-CSRF-Token' => 'session-specific-csrf'])
-            ->post('api/v1/businesses/1/sync')->assertStatus(503);
+            ->post('api/v1/businesses/1/sync')->assertStatus(404);
     }
 
     public function testGoogleSignInRequestsIdentityScopeAndPkce(): void
@@ -78,4 +78,3 @@ final class WorkspaceAccessTest extends CIUnitTestCase
             'name' => 'Signed-in user'], 'app_csrf' => 'session-specific-csrf'];
     }
 }
-
