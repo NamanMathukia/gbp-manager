@@ -178,17 +178,22 @@
     }
     @case ('reviews') {
       <section class="panel">
-        <div class="panel-heading"><div><h2>Review inbox</h2><p>Customer feedback for your connected business locations.</p></div></div>
+        <div class="panel-heading"><div><h2>Review inbox</h2><p>Customer feedback for your connected business locations.</p></div><a class="button" routerLink="/settings" fragment="review-replies">Reply settings</a></div>
         <div class="filters review-filters">
           <label>Rating <select [(ngModel)]="reviewRating"><option [ngValue]="0">All ratings</option>@for (rating of [5, 4, 3, 2, 1]; track rating) { <option [ngValue]="rating">{{ rating }}</option> }</select></label>
           <label>Reply status <select [(ngModel)]="reviewReplyStatus"><option value="">All statuses</option><option value="unanswered">Awaiting reply</option><option value="replied">Replied</option></select></label>
         </div>
         @for (review of visibleReviews; track review.id) {
           <article class="review-row"><div><strong>{{ review.reviewer_name }}</strong><p>{{ review.location_name }}</p></div><div><strong>{{ review.star_rating }} / 5</strong><p>{{ review.comment }}</p></div><div class="actions compact">
-            @if (review.ai_eligible) { <button type="button" [disabled]="connecting()" (click)="previewReply(review)">Preview draft</button> }
+            @if (review.ai_eligible && (review.reply_mode === 'template' || review.reply_mode === 'ai')) {
+              <button type="button" [disabled]="connecting()" (click)="previewReply(review)">{{ review.reply_mode === 'template' ? 'Use template' : 'Generate AI draft' }}</button>
+            }
             <button type="button" [disabled]="connecting()" (click)="editReply(review)">{{ review.reply_comment ? 'Edit reply' : 'Reply' }}</button>
           </div></article>
           @if (review.reply_comment) { <p class="inset"><strong>Business reply</strong> {{ review.reply_comment }}</p> }
+          @if (review.auto_reply_attempted_at && !review.reply_comment) {
+            <p class="inset">An automatic reply was attempted. Check Change History and the Google profile before replying.</p>
+          }
           @if (replyDrafts[review.id] !== undefined) {
             <form class="workflow-form" (ngSubmit)="saveReply(review.id)">
               <label>Reply to {{ review.reviewer_name }} <textarea name="reply" rows="3" maxlength="4096" required [(ngModel)]="replyDrafts[review.id]"></textarea></label>
@@ -210,9 +215,41 @@
               }
             </select>
           </label>
-          <p>Review drafts are available for 4- and 5-star reviews. A reply is published only after you submit it.</p>
           <div class="actions"><button class="primary" type="submit" [disabled]="connecting()">Save settings</button></div>
         </form>
+        <section class="panel" id="review-replies">
+          <div class="panel-heading"><div><h2>Review replies</h2><p>Manual replies are always available. 1–3 star reviews use manual replies.</p></div></div>
+          @if (!automaticAvailable) {
+            <p class="inset">Automatic publication is off on this server for this workspace. You can still save your preference and use reply drafts.</p>
+          }
+          @for (policy of policies; track policy.rating) {
+            <form class="workflow-form" (ngSubmit)="saveReplyPolicy(policy)">
+              <h3>{{ policy.rating }}-star reviews</h3>
+              <label>Reply method
+                <select name="mode" [ngModel]="policy.mode" (ngModelChange)="updateReplyMode(policy, $event)">
+                  <option value="manual">Manual</option><option value="template">Fixed template</option><option value="ai">Local AI</option>
+                </select>
+              </label>
+              @if (policy.mode === 'template') {
+                <label>Exact reply text <textarea name="template" rows="3" maxlength="4096" required [(ngModel)]="policy.template"></textarea></label>
+              }
+              @if (policy.mode !== 'manual') {
+                <label>Publishing
+                  <select name="delivery" [(ngModel)]="policy.delivery" (ngModelChange)="automaticConsent[policy.rating] = false">
+                    <option value="review">Review drafts before publishing</option><option value="automatic">Publish automatically</option>
+                  </select>
+                </label>
+                @if (policy.delivery === 'automatic') {
+                  <label class="choice"><input type="checkbox" name="consent" [(ngModel)]="automaticConsent[policy.rating]">
+                    Authorize this method to publish replies to new {{ policy.rating }}-star reviews across this workspace’s connected locations on Google without individual approval.
+                  </label>
+                }
+              }
+              <div class="actions"><button class="primary" type="submit" [disabled]="connecting() || (policy.mode === 'template' && !policy.template?.trim())">Save {{ policy.rating }}-star policy</button></div>
+            </form>
+          }
+        </section>
+
       }
     }
   }

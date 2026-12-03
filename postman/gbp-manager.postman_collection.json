@@ -610,6 +610,54 @@
               }
             }
           ]
+        },
+        {
+          "name": "Get review reply policies",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/review-policies"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save a review-first fixed template for four stars",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/v1/review-policies/4",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{workspaceCsrf}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"template\",\n  \"delivery\": \"review\",\n  \"template\": \"Thank you for your feedback!\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Review-first fixed template', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.delivery).to.eql('review'); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     },

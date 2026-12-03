@@ -54,6 +54,8 @@ $routes->group('api/v1', static function (RouteCollection $routes): void {
     $routes->get('change-history', 'Api\V1\ChangeHistory::index', ['filter' => 'workspace']);
 
     // Application Settings
+    $routes->get('review-policies', 'Api\V1\ReviewPolicies::index', ['filter' => 'workspace']);
+    $routes->put('review-policies/(:num)', 'Api\V1\ReviewPolicies::update/$1', ['filter' => 'workspace']);
     $routes->get('settings', 'Api\V1\Settings::index', ['filter' => 'workspace']);
     $routes->put('settings', 'Api\V1\Settings::update', ['filter' => 'workspace']);
 

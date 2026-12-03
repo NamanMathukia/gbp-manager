@@ -29,6 +29,8 @@ API paths below are relative to `/api/v1`. Workspace requests use the applicatio
 | DELETE | `/posts/:id` | Cancel an unpublished draft or scheduled post |
 | POST | `/posts/:id/publish-now` | Publish an unpublished post to its Google locations |
 | GET | `/change-history` | Read workspace audit records |
+| GET | `/review-policies` | List workspace reply policies for 4 and 5 stars |
+| PUT | `/review-policies/:rating` | Save one reply policy and record automatic delivery consent |
 | GET, PUT | `/settings` | Read or save the workspace's scheduled synchronization preferences |
 
 The **Live workspace session and import** and **Live workflows** folders contain the current Postman requests. The OAuth callback routes are browser-driven. Local PHPUnit tests cover session protection, workspace isolation, database behavior and Google request construction with mocked responses. Live operations still need end-to-end checks using an approved Google Cloud project and an authorized location.

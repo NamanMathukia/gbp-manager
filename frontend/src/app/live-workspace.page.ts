@@ -3,8 +3,8 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Observable, catchError, finalize, of, switchMap, tap } from 'rxjs';
-import { ApiService, BusinessItem, ChangeHistoryItem, DashboardSummaryData, ReviewData, PostData } from './services/api.service';
+import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
+import { ApiService, BusinessItem, ChangeHistoryItem, DashboardSummaryData, ReviewData, ReviewReplyPolicy, PostData } from './services/api.service';
 
 interface ConnectedAccount {
   id: number;
@@ -29,6 +29,9 @@ export class LiveWorkspacePage {
   readonly posts = signal<PostData[]>([]);
   readonly googleUpdates = signal<{ changes: Partial<BusinessItem>; diff_mask: string; pending_mask: string } | null>(null);
   readonly settingsReady = signal(false);
+  policies: ReviewReplyPolicy[] = [];
+  automaticAvailable = false;
+  automaticConsent: Record<number, boolean> = {};
   profileDraft: { location_name: string; website_url: string; profile_description: string; phone_number: string } | null = null;
   replyDrafts: Record<number, string> = {};
   postDraft = { summary: '', time: '', photo: '', action: 'NONE', actionUrl: '' };
@@ -70,10 +73,14 @@ export class LiveWorkspacePage {
           businesses: () => id
             ? this.api.getBusinessDetail(id).pipe(this.assign(this.business, data => data.business))
             : this.api.getBusinesses(params.get('q') ?? undefined).pipe(this.assign(this.businesses)),
-          settings: () => this.api.getSettings().pipe(tap(result => {
-            this.settings = { auto_sync_enabled: result.data.auto_sync_enabled, sync_interval_minutes: result.data.sync_interval_minutes };
-            this.settingsReady.set(true);
-          })),
+          settings: () => forkJoin({ settings: this.api.getSettings(), policies: this.api.getReviewPolicies() })
+            .pipe(tap(({ settings, policies }) => {
+              this.settings = { auto_sync_enabled: settings.data.auto_sync_enabled,
+                sync_interval_minutes: settings.data.sync_interval_minutes };
+              this.policies = policies.data.policies;
+              this.automaticAvailable = policies.data.live_automatic_available;
+              this.settingsReady.set(true);
+            })),
           reviews: () => this.api.getReviews().pipe(this.assign(this.reviews)),
           'change-history': () => this.api.getChangeHistory({ business_id: businessId }).pipe(this.assign(this.changes)),
         };
@@ -239,6 +246,22 @@ export class LiveWorkspacePage {
     link.download = 'profile-change-history.csv';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  updateReplyMode(policy: ReviewReplyPolicy, mode: ReviewReplyPolicy['mode']) {
+    policy.mode = mode;
+    if (mode === 'manual') policy.delivery = 'review';
+    if (mode !== 'template') policy.template = null;
+    this.automaticConsent[policy.rating] = false;
+  }
+
+  saveReplyPolicy(policy: ReviewReplyPolicy) {
+    this.perform(() => this.api.updateReviewPolicy(policy, !!this.automaticConsent[policy.rating])
+      .pipe(tap(result => {
+        this.policies = this.policies.map(item => item.rating === policy.rating ? result.data : item);
+        this.automaticConsent[policy.rating] = false;
+        this.notice.set(`${policy.rating}-star reply preferences saved.`);
+      })));
   }
 
   saveSettings() {

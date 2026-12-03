@@ -10,6 +10,8 @@ use CodeIgniter\HTTP\ResponseInterface;
 use Throwable;
 use App\Services\LiveBusinessProfile;
 use App\Services\ReviewDraft;
+use App\Services\ReviewReplyPolicy;
+use App\Services\ReviewImport;
 use App\Services\BusinessProfileImportFailure;
 
 class Reviews extends BaseController
@@ -65,8 +67,13 @@ class Reviews extends BaseController
             $reviews = $builder->findAll();
 
             // Enrich reviews with AI eligibility flag from model
+            $policies = new ReviewReplyPolicy();
+            $owner = session()->get('app_user')['sub'];
+            $modes = [];
             foreach ($reviews as &$r) {
-                $r['ai_eligible'] = ReviewModel::isEligibleForAiAutomation((int) $r['star_rating']);
+                $rating = (int) $r['star_rating'];
+                $r['ai_eligible'] = ReviewModel::isEligibleForAiAutomation($rating);
+                $r['reply_mode'] = $modes[$rating] ??= $policies->forRating($owner, $rating)['mode'];
             }
 
             return $this->response->setJSON([
@@ -92,47 +99,11 @@ class Reviews extends BaseController
             return $this->result(404, 'Business profile not found.');
         }
 
-        $db = db_connect();
-        $startedTransaction = false;
         try {
-            $reviews = LiveBusinessProfile::forBusiness($business, $owner)->reviews($business);
-            $ratings = ['ONE' => 1, 'TWO' => 2, 'THREE' => 3, 'FOUR' => 4, 'FIVE' => 5];
-            $db->transException(true)->transStart();
-            $startedTransaction = true;
-            foreach ($reviews as $review) {
-                $rating = $ratings[$review['starRating'] ?? ''] ?? null;
-                if (!$rating || empty($review['reviewId']) || empty($review['createTime'])) {
-                    throw new \RuntimeException('Google returned an incomplete review.');
-                }
-                $reply = $review['reviewReply'] ?? [];
-                $date = new \DateTimeImmutable($review['createTime']);
-                $now = gmdate('Y-m-d H:i:s');
-                $data = [
-                    'business_id' => $businessId, 'google_review_id' => $review['reviewId'],
-                    'reviewer_name' => $review['reviewer']['displayName'] ?? 'Google user',
-                    'reviewer_photo_url' => $review['reviewer']['profilePhotoUrl'] ?? null,
-                    'star_rating' => $rating, 'comment' => $review['comment'] ?? null,
-                    'review_created_at' => gmdate('Y-m-d H:i:s', $date->getTimestamp()),
-                    'reply_comment' => $reply['comment'] ?? null,
-                    'reply_updated_at' => isset($reply['updateTime']) ? gmdate('Y-m-d H:i:s', strtotime($reply['updateTime'])) : null,
-                    'reply_status' => isset($reply['comment']) ? 'replied' : 'unanswered',
-                    'ai_eligible' => (int) ReviewModel::isEligibleForAiAutomation($rating), 'updated_at' => $now,
-                ];
-                $db->table('reviews')->updateFields(array_keys($data))->upsert($data + ['created_at' => $now]);
-            }
-            if (!$this->audit($business, 'reviews_imported', (string) $businessId, null, (string) count($reviews))
-                || !$db->transComplete()) {
-                throw new \RuntimeException('Review import could not be saved.');
-            }
-            return $this->result(200, 'Reviews imported.', ['imported' => count($reviews)]);
+            $imported = (new ReviewImport())->import($business, $owner);
+            return $this->result(200, 'Reviews imported.', ['imported' => $imported]);
         } catch (Throwable $error) {
-            if ($startedTransaction) {
-                $db->transRollback();
-                $db->resetTransStatus();
-            }
-            $message = $this->message($error);
-            $this->audit($business, 'reviews_imported', (string) $businessId, null, null, $message);
-            return $this->result(502, $message);
+            return $this->result(502, $this->message($error));
         }
     }
 
@@ -149,6 +120,10 @@ class Reviews extends BaseController
             return $this->result(422, 'Enter a reply of up to 4096 bytes.');
         }
         $db = db_connect();
+        $lock = 'gbp_review_' . $id;
+        if ((int) $db->query('SELECT GET_LOCK(?, 0) AS acquired', [$lock])->getRowArray()['acquired'] !== 1) {
+            return $this->result(409, 'A reply is being sent for this review. Try again shortly.');
+        }
         $startedTransaction = false;
         try {
             $response = LiveBusinessProfile::forBusiness($business, $owner)->reply($business, $review['google_review_id'], trim($comment));
@@ -170,6 +145,8 @@ class Reviews extends BaseController
             $message = $this->message($error);
             $this->audit($business, 'review_replied', (string) $id, $review['reply_comment'], trim($comment), $message);
             return $this->result(502, $message);
+        } finally {
+            $db->query('SELECT RELEASE_LOCK(?)', [$lock]);
         }
     }
 
@@ -185,7 +162,12 @@ class Reviews extends BaseController
             return $this->result(422, 'Automated drafts are only available for 4- and 5-star reviews.');
         }
         try {
-            $draft = (new ReviewDraft())->generate((int) $review['star_rating']);
+            $policy = (new ReviewReplyPolicy())->forRating(session()->get('app_user')['sub'], (int) $review['star_rating']);
+            if ($policy['mode'] === 'manual') {
+                return $this->result(409, 'This rating uses manual replies.');
+            }
+            $draft = $policy['mode'] === 'template' ? $policy['template']
+                : (new ReviewDraft())->generate((int) $review['star_rating'], $review['comment'] ?? '');
             return $this->result(200, 'Dry-run draft generated. Review and submit it manually.', [
                 'dry_run' => true, 'draft' => $draft,
             ]);

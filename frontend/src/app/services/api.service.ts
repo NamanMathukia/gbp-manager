@@ -50,6 +50,13 @@ export interface DashboardSummaryData {
   recent_activity: RecentActivityItem[];
 }
 
+export interface ReviewReplyPolicy {
+  rating: 4 | 5;
+  mode: 'manual' | 'template' | 'ai';
+  delivery: 'review' | 'automatic';
+  template: string | null;
+}
+
 export interface ReviewData {
   id: number;
   business_id: number;
@@ -63,6 +70,8 @@ export interface ReviewData {
   reply_updated_at: string | null;
   reply_status: 'unanswered' | 'replied' | 'failed';
   ai_eligible: boolean;
+  auto_reply_attempted_at?: string | null;
+  reply_mode?: ReviewReplyPolicy['mode'];
   ai_reply_generated: number;
   ai_replied_at: string | null;
   location_name?: string;
@@ -307,6 +316,16 @@ export class ApiService {
    */
   getOAuthUrl(): Observable<ApiResponse<{ url: string }>> {
     return this.get<{ url: string }>('/accounts/oauth-url');
+  }
+
+  getReviewPolicies() {
+    return this.get<{ policies: ReviewReplyPolicy[]; live_automatic_available: boolean }>('/review-policies');
+  }
+
+  updateReviewPolicy(policy: ReviewReplyPolicy, consent: boolean) {
+    return this.put<ReviewReplyPolicy>('/review-policies/' + policy.rating, {
+      mode: policy.mode, delivery: policy.delivery, template: policy.template, automatic_consent: consent,
+    });
   }
 
   get<T>(endpoint: string): Observable<ApiResponse<T>> {

@@ -104,13 +104,22 @@ final class LiveBusinessProfile
         return $reviews;
     }
 
+    public function review(array $business, string $id): array
+    {
+        return $this->request('GET', $this->reviewUrl($business, $id), []);
+    }
+
     public function reply(array $business, string $id, string $comment): array
+    {
+        return $this->request('PUT', $this->reviewUrl($business, $id) . '/reply', [], ['comment' => $comment]);
+    }
+
+    private function reviewUrl(array $business, string $id): string
     {
         if (!preg_match('/^[a-zA-Z0-9_-]{1,128}$/D', $id)) {
             throw new RuntimeException('Reimport reviews to repair this review identifier.');
         }
-        return $this->request('PUT', self::MY_BUSINESS . $this->parent($business) . '/reviews/' . $id . '/reply',
-            [], ['comment' => $comment]);
+        return self::MY_BUSINESS . $this->parent($business) . '/reviews/' . $id;
     }
 
     public function publish(array $business, array $post): string
