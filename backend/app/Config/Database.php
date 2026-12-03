@@ -196,9 +196,21 @@ class Database extends Config
 
         // Ensure that we always set the database group to 'tests' if
         // we are currently running an automated test suite, so that
-        // we don't overwrite live data on accident.
+        // we don't overwrite live data on accident. If sqlite3 is not
+        // loaded (e.g. standard XAMPP), use default MySQL connection.
         if (ENVIRONMENT === 'testing') {
-            $this->defaultGroup = 'tests';
+            if (extension_loaded('sqlite3')) {
+                $this->defaultGroup = 'tests';
+            } else {
+                $this->tests['DBDriver'] = 'MySQLi';
+                $this->tests['hostname'] = $this->default['hostname'];
+                $this->tests['username'] = $this->default['username'];
+                $this->tests['password'] = $this->default['password'];
+                $this->tests['database'] = $this->default['database'];
+                $this->tests['port']     = $this->default['port'];
+                $this->tests['DBPrefix'] = '';
+                $this->defaultGroup      = 'tests';
+            }
         }
     }
 }

@@ -1,0 +1,319 @@
+<section class="page" [class.dashboard]="screen === 'dashboard'" [class.business-list]="screen === 'businesses' && !selectedBusiness">
+  @if (notice) {
+    <div class="notice" role="status">{{ notice }} <button type="button" (click)="notice = ''" aria-label="Dismiss message">×</button></div>
+  }
+  @switch (screen) {
+    @case ('dashboard') {
+      <div class="section-intro">
+        <div><h2>Business overview</h2><p>Monitor your locations, Google connections, and recent profile activity.</p></div>
+        <a class="button primary" routerLink="/businesses" [queryParams]="{ issues: 1 }"><ion-icon name="sync-outline" aria-hidden="true"></ion-icon>Review sync status</a>
+      </div>
+      <ng-container [ngTemplateOutlet]="metricsGrid" />
+      <section class="panel quick-panel">
+        <div class="panel-heading"><div><h2>Quick actions</h2><p>Common platform tasks</p></div></div>
+        <div class="quick-grid">
+          @for (action of quickActions; track action.label) {
+            <a class="quick-action" [routerLink]="action.path" [queryParams]="action.query">
+              <span class="icon-box"><ion-icon [name]="action.icon" aria-hidden="true"></ion-icon></span>
+              <span><strong>{{ action.label }}</strong><small>{{ action.note }}</small></span>
+              <ion-icon class="chevron" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+            </a>
+          }
+        </div>
+      </section>
+      <section class="panel recent-panel">
+        <div class="panel-heading"><div><h2>Recent Changes</h2><p>Latest updates across your business profiles</p></div><a class="text-link" routerLink="/change-history">View change history <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon></a></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Recent changes table">
+          <table>
+            <thead><tr><th>Business</th><th>Change made</th><th>Source</th><th>Date &amp; time</th><th>Status</th></tr></thead>
+            <tbody>
+              @for (change of data.changes.slice(0, 5); track change.id) {
+                <tr><td><strong>{{ data.businessName(change.businessId) }}</strong></td><td>{{ change.field }}</td><td>{{ change.source }}</td><td>{{ change.at | date:'MMM d, h:mm a' }}</td><td><ng-container [ngTemplateOutlet]="badge" [ngTemplateOutletContext]="{ $implicit: change.status }" /></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+    @case ('businesses') {
+      @if (selectedBusiness; as location) {
+        <a class="text-link back-link" routerLink="/businesses">All business locations</a>
+        <div class="section-intro">
+          <div><h2>{{ location.name }}</h2><p>{{ location.category }} · {{ location.location }}</p></div>
+          <div class="actions">
+            <a class="button" routerLink="/change-history" [queryParams]="{ business: location.id }">View history</a>
+            <button type="button" (click)="openPost(location.id)">Schedule post</button>
+            <button type="button" class="primary" (click)="openEdit(location)">Edit profile</button>
+          </div>
+        </div>
+        <section class="panel">
+          <div class="panel-heading"><div><h2>Business profile</h2><p>{{ data.account(location.accountId)?.email }}</p></div><ng-container [ngTemplateOutlet]="badge" [ngTemplateOutletContext]="{ $implicit: connection(location) }" /></div>
+          <dl class="details-grid profile-details">
+            <div><dt>Phone</dt><dd>{{ location.phone || '—' }}</dd></div>
+            <div><dt>Website</dt><dd>{{ location.website || '—' }}</dd></div>
+            <div><dt>Description</dt><dd>{{ location.description || '—' }}</dd></div>
+          </dl>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><div><h2>Synchronization</h2><p>Monitor simulated updates for this business profile.</p></div><button type="button" class="primary" (click)="sync(location)"><ion-icon name="sync-outline" aria-hidden="true"></ion-icon>Sync now</button></div>
+          <dl class="details-grid sync-summary">
+            <div><dt>Overall status</dt><dd>{{ location.status }}</dd></div>
+            <div><dt>Last successful sync</dt><dd>{{ elapsed(location.syncedAt) }}</dd></div>
+            <div><dt>Google authorization</dt><dd>{{ connection(location) }}</dd></div>
+            <div><dt>Next scheduled sync</dt><dd>Manual in demo</dd></div>
+          </dl>
+          @if (location.status === 'Needs attention') {
+            <p class="inset">Reauthorize the connected account to retry. <a class="text-link" routerLink="/google-accounts">Open Google Accounts</a></p>
+          }
+          <div class="panel-heading"><div><h3>Recent synchronization activity</h3></div></div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Synchronization activity">
+            <table><thead><tr><th>Started at</th><th>Result</th><th>Status</th></tr></thead><tbody>
+              @for (change of syncHistory(location); track change.id) {
+                <tr><td>{{ change.at | date:'MMM d, h:mm a' }}</td><td>{{ change.current }}</td><td><ng-container [ngTemplateOutlet]="badge" [ngTemplateOutletContext]="{ $implicit: change.status }" /></td></tr>
+              } @empty {
+                <tr><td colspan="3" class="empty">No sync attempts recorded for this location.</td></tr>
+              }
+            </tbody></table>
+          </div>
+        </section>
+        <ng-container [ngTemplateOutlet]="postsPanel" [ngTemplateOutletContext]="{ $implicit: location.id }" />
+      } @else {
+        <div class="section-intro">
+          <div><p>Manage all Google Business Profiles connected to your account.</p></div>
+          <div class="actions"><button type="button" (click)="refresh()"><ion-icon name="sync-outline" aria-hidden="true"></ion-icon>Refresh</button><a class="button primary" routerLink="/google-accounts" [queryParams]="{ connect: 1 }"><ion-icon name="add-outline" aria-hidden="true"></ion-icon>Connect Google Account</a></div>
+        </div>
+        <ng-container [ngTemplateOutlet]="metricsGrid" />
+        <section class="panel">
+          <div class="panel-heading"><div><h2>All Business Locations</h2><p>View, edit, and synchronize connected profiles.</p></div><span class="count">{{ visibleBusinesses.length }} businesses</span></div>
+          <div class="filters businesses-filters">
+            <label class="search"><ion-icon name="search-outline" aria-hidden="true"></ion-icon><input aria-label="Filter businesses" placeholder="Search businesses..." [(ngModel)]="query"></label>
+            <label>Status <select [(ngModel)]="status"><option value="">All</option><option>Synced</option><option>Needs attention</option><option>Pending</option></select></label>
+            <label>Google Account <select [(ngModel)]="accountFilter"><option [ngValue]="0">All accounts</option>@for (account of data.accounts; track account.id) { <option [ngValue]="account.id">{{ account.name }}</option> }</select></label>
+            <label>Sort by <select [(ngModel)]="sort"><option value="recent">Recently synced</option><option value="name">Business name</option></select></label>
+          </div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Business locations table">
+            <table class="business-table">
+              <thead><tr><th>Business</th><th>Category</th><th>Location</th><th>Google Account</th><th>Connection</th><th>Last synced</th><th>Sync status</th><th>Actions</th></tr></thead>
+              <tbody>
+                @for (business of visibleBusinesses; track business.id) {
+                  <tr>
+                    <td><a class="identity" routerLink="/businesses" [queryParams]="{ location: business.id }"><span class="initials">{{ initials(business.name) }}</span><span><strong>{{ business.name }}</strong><small>View business profile</small></span></a></td>
+                    <td>{{ business.category }}</td><td>{{ business.location }}</td><td>{{ data.account(business.accountId)?.email }}</td><td><span class="connection">{{ connection(business) }}</span></td><td>{{ elapsed(business.syncedAt) }}</td><td><ng-container [ngTemplateOutlet]="badge" [ngTemplateOutletContext]="{ $implicit: business.status }" /></td>
+                    <td><div class="actions compact"><a class="button" routerLink="/businesses" [queryParams]="{ location: business.id }">View</a><button type="button" (click)="openEdit(business)">Edit</button><a class="button" routerLink="/change-history" [queryParams]="{ business: business.id }">History</a></div></td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="8" class="empty">No business locations match these filters. <button type="button" class="text-link" (click)="clearFilters()">Clear filters</button></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <ng-container [ngTemplateOutlet]="postsPanel" [ngTemplateOutletContext]="{ $implicit: 0 }" />
+      }
+    }
+    @case ('change-history') {
+      <div class="section-intro"><div><h2>Profile change history</h2><p>Review where profile updates originated and how each change synchronized.</p></div><button type="button" (click)="exportChanges()"><ion-icon name="download-outline" aria-hidden="true"></ion-icon>Export CSV</button></div>
+      <ng-container [ngTemplateOutlet]="metricsGrid" />
+      <section class="panel">
+        <div class="filters history-filters">
+          <label>Search <input placeholder="Business or field" [(ngModel)]="query"></label>
+          <ng-container [ngTemplateOutlet]="businessSelect" />
+          <label>Source <select [(ngModel)]="source"><option value="">All</option><option>Platform</option><option>Google</option></select></label>
+          <label>Status <select [(ngModel)]="status"><option value="">All</option><option>Synced</option><option>Needs attention</option><option>Pending</option></select></label>
+          <label>Date range <select [(ngModel)]="days"><option [ngValue]="30">Last 30 days</option><option [ngValue]="7">Last 7 days</option><option [ngValue]="1">Last 24 hours</option><option [ngValue]="0">All time</option></select></label>
+          <button type="button" class="text-link" (click)="clearFilters()">Clear filters</button>
+        </div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Change history table">
+          <table class="history-table">
+            <thead><tr><th>Timestamp</th><th>Business</th><th>Field changed</th><th>Previous value</th><th>New value</th><th>Source</th><th>Changed by</th><th>Sync status</th><th>Actions</th></tr></thead>
+            <tbody>
+              @for (change of visibleChanges; track change.id) {
+                <tr [class.google-origin]="change.source === 'Google'">
+                  <td>{{ change.at | date:'MMM d, h:mm a' }}</td><td><strong>{{ data.businessName(change.businessId) }}</strong></td><td>{{ change.field }}</td><td><span class="truncate" [title]="change.previous">{{ change.previous || '—' }}</span></td><td><span class="truncate" [title]="change.current">{{ change.current || '—' }}</span></td><td>{{ change.source }}</td><td>{{ change.source === 'Platform' ? 'Alex Morgan' : 'Google account' }}</td><td><ng-container [ngTemplateOutlet]="badge" [ngTemplateOutletContext]="{ $implicit: change.status }" /></td>
+                  <td><div class="actions compact"><button type="button" (click)="openChange(change)">Before / After</button><a class="button" routerLink="/businesses" [queryParams]="{ location: change.businessId }">Business</a></div></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="9" class="empty">No changes match these filters.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+    @case ('google-accounts') {
+      <div class="section-intro"><div><h2>Connected Google accounts</h2><p>Manage authorization and the business locations available to each demo account.</p></div><button type="button" class="primary" (click)="openConnect()"><ion-icon name="add-outline" aria-hidden="true"></ion-icon>Connect Google Account</button></div>
+      <ng-container [ngTemplateOutlet]="metricsGrid" />
+      <div class="card-grid">
+        @for (account of data.accounts; track account.id) {
+          <article class="panel account-card" [class.attention]="account.status === 'Attention required'">
+            <div class="account-heading">
+              <div class="identity"><span class="initials round">{{ initials(account.name) }}</span><span><strong>{{ account.name }}</strong><small>{{ account.email }}</small></span></div>
+              <ng-container [ngTemplateOutlet]="badge" [ngTemplateOutletContext]="{ $implicit: account.status }" />
+            </div>
+            <dl class="details-grid account-details">
+              <div><dt>Accessible locations</dt><dd>{{ account.status === 'Connected' ? locations(account).length : 0 }}</dd></div>
+              <div><dt>Last successful sync</dt><dd>{{ accountSync(account) }}</dd></div>
+              <div><dt>Authorization</dt><dd>{{ account.status === 'Connected' ? 'Authorized' : account.status }}</dd></div>
+              <div><dt>Last connection</dt><dd>{{ account.connectedAt | date:'MMM d, yyyy' }}</dd></div>
+            </dl>
+            <div class="actions compact">
+              <a class="button" routerLink="/businesses" [queryParams]="{ account: account.id }">View Locations</a>
+              @if (account.status === 'Connected') { <button type="button" (click)="refreshAccount(account)">Refresh</button> }
+              @else { <button type="button" (click)="authorize(account)">Authorize</button> }
+              <button type="button" (click)="openAccount(account)">Details</button>
+              @if (account.status !== 'Disconnected') { <button type="button" (click)="openAccount(account, true)">Disconnect</button> }
+            </div>
+          </article>
+        }
+      </div>
+    }
+    @case ('reviews') {
+      <div class="section-intro"><div><h2>Customer reviews</h2><p>Read feedback, compose replies, and preview AI drafts for 4- and 5-star reviews.</p></div><span class="count">Dry-run mode</span></div>
+      <ng-container [ngTemplateOutlet]="metricsGrid" />
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Review inbox</h2><p>Replies are saved in this demo workspace.</p></div><span class="count">{{ visibleReviews.length }} reviews</span></div>
+        <div class="filters review-filters">
+          <ng-container [ngTemplateOutlet]="businessSelect" />
+          <label>Rating <select [(ngModel)]="rating"><option [ngValue]="0">All ratings</option>@for (stars of [5, 4, 3, 2, 1]; track stars) { <option [ngValue]="stars">{{ stars }} {{ stars === 1 ? 'star' : 'stars' }}</option> }</select></label>
+          <label>Reply status <select [(ngModel)]="status"><option value="">All statuses</option><option value="unanswered">Awaiting reply</option><option value="replied">Replied</option></select></label>
+          <button type="button" class="text-link" (click)="clearFilters(); rating = 0">Clear filters</button>
+        </div>
+        @for (review of visibleReviews; track review.id) {
+          <article class="review-row">
+            <div class="identity"><span class="initials round">{{ initials(review.author) }}</span><span><strong>{{ review.author }}</strong><small>{{ data.businessName(review.businessId) }}</small></span></div>
+            <div><span class="rating" [attr.aria-label]="review.rating + ' out of 5 stars'">{{ '★★★★★'.slice(0, review.rating) }}<span aria-hidden="true">{{ '☆☆☆☆☆'.slice(review.rating) }}</span></span><p>{{ review.comment }}</p>@if (review.reply) { <div class="saved-reply"><strong>Business reply</strong><p>{{ review.reply }}</p></div> }</div>
+            <div class="actions compact">
+              @if (data.canDraft(review) && !review.reply) { <button type="button" (click)="openReply(review, true)">Preview AI draft</button> }
+              <button type="button" (click)="openReply(review)">{{ review.reply ? 'Edit reply' : 'Reply' }}</button>
+            </div>
+          </article>
+        } @empty {
+          <p class="empty">No reviews match these filters.</p>
+        }
+      </section>
+    }
+    @case ('settings') {
+      <div class="section-intro"><div><h2>Workspace settings</h2><p>Manage workspace preferences when settings are available.</p></div></div>
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Preferences</h2><p>Settings are unavailable in this demo.</p></div></div>
+        <dl class="details-grid profile-details">
+          <div><dt>Workspace</dt><dd>Demo workspace</dd></div>
+          <div><dt>Review automation</dt><dd>Dry run</dd></div>
+          <div><dt>Synchronization</dt><dd>Manual simulation</dd></div>
+        </dl>
+      </section>
+    }
+  }
+</section>
+
+<ng-template #metricsGrid>
+  <div class="metrics">
+    @for (metric of metrics; track metric.label) {
+      <article class="metric"><span>{{ metric.label }}</span><strong [class.time-value]="typeof metric.value === 'string'">{{ metric.value }}</strong><small>{{ metric.note }}</small></article>
+    }
+  </div>
+</ng-template>
+
+<ng-template #badge let-value>
+  <span class="badge" [class.flagged]="value === 'Needs attention' || value === 'Attention required'" [class.pending]="value === 'Pending' || value === 'Disconnected'">{{ value }}</span>
+</ng-template>
+
+<ng-template #businessSelect>
+  <label>Business <select [(ngModel)]="businessFilter"><option [ngValue]="0">All businesses</option>@for (business of data.businesses; track business.id) { <option [ngValue]="business.id">{{ business.name }}</option> }</select></label>
+</ng-template>
+
+<ng-template #postsPanel let-businessId>
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Business posts</h2><p>Schedule demo updates and track publication per location.</p></div>
+      <div class="actions"><button type="button" [attr.aria-expanded]="showPosts" (click)="showPosts = !showPosts">{{ showPosts ? 'Hide posts' : 'View posts' }}</button><button type="button" class="primary" (click)="openPost(businessId)">Schedule post</button></div>
+    </div>
+    @if (showPosts) {
+      @for (post of data.posts; track post.id) {
+        @if (includesBusiness(post, businessId)) {
+          <div class="post-row">
+            <div>
+              <strong>{{ post.summary }}</strong>
+              <p>{{ post.scheduledAt | date:'MMM d, y, h:mm a' }} · {{ post.media === 'None' ? 'Text post' : post.media }}</p>
+              @for (destination of post.destinations; track destination.businessId) {
+                <div class="post-destination">
+                  <p>{{ data.businessName(destination.businessId) }} · {{ destination.status }}</p>
+                  @if (destination.status === 'Scheduled' || destination.status === 'Failed') {
+                    <div class="actions compact">
+                      <button type="button" (click)="updateDestination(post, destination, 'publish')">{{ destination.status === 'Failed' ? 'Retry publishing' : 'Simulate publishing' }}</button>
+                      <button type="button" (click)="updateDestination(post, destination, 'cancel')">Cancel for location</button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      }
+      @if (!hasPosts(businessId)) { <p class="empty">No posts for these locations yet.</p> }
+    }
+  </section>
+</ng-template>
+
+<dialog #dialog aria-labelledby="dialog-title">
+  @switch (modal) {
+    @case ('edit') {
+      <form (ngSubmit)="saveProfile()">
+        <div class="dialog-heading"><h2 id="dialog-title">Edit business profile</h2><p>{{ business?.name }}</p></div>
+        <label>Phone <input name="phone" type="tel" [(ngModel)]="profileDraft.phone"></label>
+        <label>Website <input name="website" type="url" [(ngModel)]="profileDraft.website"></label>
+        <label>Description <textarea name="description" rows="4" maxlength="750" [(ngModel)]="profileDraft.description"></textarea></label>
+        <div class="dialog-actions"><button type="button" (click)="close()">Cancel</button><button type="submit" class="primary">Save changes</button></div>
+      </form>
+    }
+    @case ('change') {
+      <div class="dialog-heading"><h2 id="dialog-title">{{ change?.field }}</h2><p>{{ data.businessName(change?.businessId ?? 0) }} · {{ change?.at | date:'MMM d, y, h:mm a' }}</p></div>
+      <dl class="diff"><div><dt>Previous value</dt><dd>{{ change?.previous || '—' }}</dd></div><div><dt>New value</dt><dd>{{ change?.current || '—' }}</dd></div></dl>
+      <div class="dialog-actions"><button type="button" (click)="close()">Close</button></div>
+    }
+    @case ('connect') {
+      <form (ngSubmit)="connectAccount()">
+        <div class="dialog-heading"><h2 id="dialog-title">Connect Google Account</h2><p>Add a sample account for the demo.</p></div>
+        <label>Account name <input name="accountName" required maxlength="80" [(ngModel)]="accountDraft.name"></label>
+        <label>Email <input name="accountEmail" required type="email" maxlength="160" placeholder="team@example.com" [(ngModel)]="accountDraft.email"></label>
+        <div class="dialog-actions"><button type="button" (click)="close()">Cancel</button><button type="submit" class="primary">Add demo account</button></div>
+      </form>
+    }
+    @case ('account') {
+      @if (account; as item) {
+        <div class="dialog-heading"><h2 id="dialog-title">{{ item.name }}</h2><p>{{ item.email }}</p></div>
+        <dl class="diff"><div><dt>Status</dt><dd>{{ item.status }}</dd></div><div><dt>Last connection</dt><dd>{{ item.connectedAt | date:'MMM d, y' }}</dd></div></dl>
+        <div class="dialog-actions"><button type="button" (click)="close()">Close</button></div>
+      }
+    }
+    @case ('disconnect') {
+      <div class="dialog-heading"><h2 id="dialog-title">Disconnect demo account?</h2><p>{{ account?.name }} will require authorization before its locations can sync again.</p></div>
+      <div class="dialog-actions"><button type="button" (click)="close()">Cancel</button><button type="button" class="primary" (click)="disconnect()">Disconnect</button></div>
+    }
+    @case ('reply') {
+      <form (ngSubmit)="saveReply()">
+        <div class="dialog-heading"><h2 id="dialog-title">Reply to {{ review?.author }}</h2><p>{{ review?.comment }}</p></div>
+        <label>Demo reply <textarea name="reply" rows="5" required maxlength="4000" [(ngModel)]="reply"></textarea></label>
+        <div class="dialog-actions"><button type="button" (click)="close()">Cancel</button><button type="submit" class="primary" [disabled]="!reply.trim()">Save demo reply</button></div>
+      </form>
+    }
+    @case ('post') {
+      <form (ngSubmit)="savePost()">
+        <div class="dialog-heading"><h2 id="dialog-title">Schedule business post</h2><p>Choose locations and a time for this demo post.</p></div>
+        <label>Post text <textarea name="postText" rows="3" required maxlength="1500" [(ngModel)]="postDraft.summary"></textarea></label>
+        <label>Schedule for <input name="scheduledAt" type="datetime-local" required [(ngModel)]="postDraft.scheduledAt"></label>
+        <label>Media <select name="media" [(ngModel)]="postDraft.media"><option>None</option><option>Photo</option><option>Video</option></select></label>
+        @if (postDraft.media !== 'None') { <label>Media URL <input name="mediaUrl" type="url" required [(ngModel)]="postDraft.mediaUrl"></label> }
+        <fieldset><legend>Business locations</legend>
+          @for (location of data.businesses; track location.id) {
+            <label class="checkbox"><input type="checkbox" [checked]="destinations.has(location.id)" (change)="setDestination(location.id, $any($event.target).checked)">{{ location.name }}</label>
+          }
+        </fieldset>
+        @if (postError) { <p class="form-error" role="alert">{{ postError }}</p> }
+        <div class="dialog-actions"><button type="button" (click)="close()">Cancel</button><button type="submit" class="primary">Schedule demo post</button></div>
+      </form>
+    }
+  }
+</dialog>
+
+

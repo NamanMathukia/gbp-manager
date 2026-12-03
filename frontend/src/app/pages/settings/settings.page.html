@@ -1,0 +1,168 @@
+<ion-header [translucent]="true" class="ion-no-border">
+  <ion-toolbar class="main-toolbar">
+    <ion-buttons slot="start">
+      <ion-menu-button></ion-menu-button>
+    </ion-buttons>
+    <ion-title>Settings</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="saveSettings()" [disabled]="saving" fill="solid" color="primary" size="small">
+        @if (saving) {
+          <ion-spinner name="crescent" slot="start"></ion-spinner>
+        } @else {
+          <ion-icon slot="start" name="save-outline"></ion-icon>
+        }
+        Save Settings
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="settings-content">
+  <div class="page-container">
+    <div class="page-header">
+      <div>
+        <h2 class="page-title">Application Settings & Security</h2>
+        <p class="page-subtitle">Configure AI review automation policies, background synchronization intervals, and encryption protocols.</p>
+      </div>
+    </div>
+
+    @if (feedback) {
+      <div class="feedback-banner" [class.success]="feedback.success" [class.error]="!feedback.success">
+        <ion-icon [name]="feedback.success ? 'checkmark-circle-outline' : 'alert-circle-outline'"></ion-icon>
+        <span>{{ feedback.message }}</span>
+      </div>
+    }
+
+    <!-- 1. AI Review Automation Policy Settings -->
+    <ion-card class="setting-card">
+      <ion-card-header>
+        <div class="setting-header-row">
+          <div class="icon-wrap purple">
+            <ion-icon name="sparkles-outline"></ion-icon>
+          </div>
+          <div>
+            <ion-card-title>AI Review Automation Policy</ion-card-title>
+            <ion-card-subtitle>Automated response engine rules & templates</ion-card-subtitle>
+          </div>
+        </div>
+      </ion-card-header>
+      <ion-card-content>
+        <div class="setting-item toggle-row">
+          <div class="setting-info">
+            <label class="setting-label">Dry-Run Test Mode</label>
+            <p class="setting-hint">When active, AI generates responses without submitting them live to Google Business Profile.</p>
+          </div>
+          <ion-toggle [(ngModel)]="settings.ai_dry_run" color="primary"></ion-toggle>
+        </div>
+
+        <div class="setting-item">
+          <label class="setting-label">Permitted Star Ratings for Automation</label>
+          <p class="setting-hint">Architecture Rule: Hard-locked to 4 and 5 stars. 1, 2, and 3 stars are strictly disallowed.</p>
+          <div class="locked-badges">
+            <ion-badge color="success">5 Stars (Permitted)</ion-badge>
+            <ion-badge color="tertiary">4 Stars (Permitted)</ion-badge>
+            <ion-badge color="medium">1-3 Stars (BLOCKED by Rule)</ion-badge>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <label class="setting-label">5-Star Reply Template</label>
+          <textarea
+            [(ngModel)]="settings.ai_template_5_star"
+            rows="2"
+            class="template-input"
+            placeholder="Template for 5-star responses..."></textarea>
+        </div>
+
+        <div class="setting-item">
+          <label class="setting-label">4-Star Reply Template</label>
+          <textarea
+            [(ngModel)]="settings.ai_template_4_star"
+            rows="2"
+            class="template-input"
+            placeholder="Template for 4-star responses..."></textarea>
+        </div>
+      </ion-card-content>
+    </ion-card>
+
+    <!-- 2. Synchronization Settings -->
+    <ion-card class="setting-card">
+      <ion-card-header>
+        <div class="setting-header-row">
+          <div class="icon-wrap teal">
+            <ion-icon name="sync-outline"></ion-icon>
+          </div>
+          <div>
+            <ion-card-title>Two-Way Synchronization Settings</ion-card-title>
+            <ion-card-subtitle>Control automated background sync cadence</ion-card-subtitle>
+          </div>
+        </div>
+      </ion-card-header>
+      <ion-card-content>
+        <div class="setting-item toggle-row">
+          <div class="setting-info">
+            <label class="setting-label">Automated Periodic Sync</label>
+            <p class="setting-hint">Automatically synchronize Google Business Profile locations via background worker.</p>
+          </div>
+          <ion-toggle [(ngModel)]="settings.auto_sync_enabled" color="primary"></ion-toggle>
+        </div>
+
+        <div class="setting-item">
+          <label class="setting-label">Sync Interval (Minutes)</label>
+          <p class="setting-hint">Frequency between automated Google profile sync runs (default: 60 minutes).</p>
+          <select [(ngModel)]="settings.sync_interval_minutes" class="setting-select">
+            <option [value]="15">Every 15 Minutes</option>
+            <option [value]="30">Every 30 Minutes</option>
+            <option [value]="60">Hourly (Recommended)</option>
+            <option [value]="120">Every 2 Hours</option>
+            <option [value]="360">Every 6 Hours</option>
+            <option [value]="1440">Daily (24 Hours)</option>
+          </select>
+        </div>
+      </ion-card-content>
+    </ion-card>
+
+    <!-- 3. Security & Encryption Standards -->
+    <ion-card class="setting-card">
+      <ion-card-header>
+        <div class="setting-header-row">
+          <div class="icon-wrap blue">
+            <ion-icon name="lock-closed-outline"></ion-icon>
+          </div>
+          <div>
+            <ion-card-title>Security & Encryption Specifications</ion-card-title>
+            <ion-card-subtitle>Protected at rest in MySQL database</ion-card-subtitle>
+          </div>
+        </div>
+      </ion-card-header>
+      <ion-card-content>
+        <div class="security-grid">
+          <div class="security-pill">
+            <ion-icon name="shield-checkmark-outline"></ion-icon>
+            <div>
+              <strong>Encryption at Rest:</strong>
+              <span>{{ settings.token_encryption_cipher }}</span>
+            </div>
+          </div>
+
+          <div class="security-pill">
+            <ion-icon name="key-outline"></ion-icon>
+            <div>
+              <strong>Token Security:</strong>
+              <span>Encrypted via CI4 Encrypter (never exposed in responses)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="scopes-box">
+          <span class="scopes-label">Configured Google OAuth Scopes:</span>
+          <ul>
+            @for (scope of settings.google_scopes; track scope) {
+              <li><code>{{ scope }}</code></li>
+            }
+          </ul>
+        </div>
+      </ion-card-content>
+    </ion-card>
+  </div>
+</ion-content>

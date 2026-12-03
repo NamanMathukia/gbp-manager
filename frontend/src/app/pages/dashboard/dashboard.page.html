@@ -1,0 +1,273 @@
+<ion-header [translucent]="true" class="ion-no-border">
+  <ion-toolbar class="main-toolbar">
+    <ion-buttons slot="start">
+      <ion-menu-button></ion-menu-button>
+    </ion-buttons>
+    <ion-title>Dashboard</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="refreshDashboard()" fill="clear" size="small">
+        <ion-icon slot="icon-only" name="refresh-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="dashboard-content">
+  <div class="dashboard-wrapper">
+    <!-- Hero / Status Banner -->
+    <div class="system-status-banner">
+      <div class="status-left">
+        <div class="pulse-indicator" [class.online]="backendHealth?.status === 'ok'" [class.offline]="!backendHealth || backendHealth.status !== 'ok'"></div>
+        <div>
+          <h2 class="banner-title">GBP Management Hub</h2>
+          <p class="banner-subtitle">
+            Backend API:
+            @if (healthLoading) {
+              <span class="status-tag loading">Checking connection...</span>
+            } @else if (backendHealth?.status === 'ok') {
+              <span class="status-tag active">Online (Database Connected)</span>
+            } @else {
+              <span class="status-tag error">Offline / Degraded: {{ healthError || 'Unreachable' }}</span>
+            }
+          </p>
+        </div>
+      </div>
+      <div class="status-actions">
+        <ion-button routerLink="/google-accounts" size="small" fill="solid" color="primary">
+          <ion-icon slot="start" name="logo-google"></ion-icon>
+          Connect Account
+        </ion-button>
+      </div>
+    </div>
+
+    <!-- Mandatory 5 Metric Cards Section -->
+    <div class="section-header">
+      <h3>Key Performance & Sync Metrics</h3>
+      <span class="hint-label">Real-time status across connected business profiles</span>
+    </div>
+
+    <ion-grid class="metrics-grid">
+      <ion-row>
+        <!-- 1. Total Businesses -->
+        <ion-col size="12" size-sm="6" size-lg="4">
+          <ion-card class="metric-card">
+            <ion-card-header>
+              <div class="metric-header">
+                <div class="icon-bubble purple">
+                  <ion-icon name="business-outline"></ion-icon>
+                </div>
+                <ion-badge color="medium">Profiles</ion-badge>
+              </div>
+              <ion-card-subtitle>Total Businesses</ion-card-subtitle>
+              <ion-card-title class="metric-value">{{ metrics.totalBusinesses }}</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <p class="metric-desc">Authorized locations managed</p>
+              <div class="metric-footer">
+                <a routerLink="/businesses" class="card-link">
+                  Manage Locations
+                  <ion-icon name="arrow-forward-outline"></ion-icon>
+                </a>
+              </div>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+
+        <!-- 2. Connected Google Accounts -->
+        <ion-col size="12" size-sm="6" size-lg="4">
+          <ion-card class="metric-card">
+            <ion-card-header>
+              <div class="metric-header">
+                <div class="icon-bubble blue">
+                  <ion-icon name="logo-google"></ion-icon>
+                </div>
+                <ion-badge [color]="metrics.connectedAccounts > 0 ? 'success' : 'warning'">
+                  {{ metrics.connectedAccounts > 0 ? 'Active' : 'Not Connected' }}
+                </ion-badge>
+              </div>
+              <ion-card-subtitle>Google Accounts</ion-card-subtitle>
+              <ion-card-title class="metric-value">{{ metrics.connectedAccounts }}</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <p class="metric-desc">OAuth 2.0 connected identities</p>
+              <div class="metric-footer">
+                <a routerLink="/google-accounts" class="card-link">
+                  Manage Accounts
+                  <ion-icon name="arrow-forward-outline"></ion-icon>
+                </a>
+              </div>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+
+        <!-- 3. Last Successful Sync -->
+        <ion-col size="12" size-sm="6" size-lg="4">
+          <ion-card class="metric-card">
+            <ion-card-header>
+              <div class="metric-header">
+                <div class="icon-bubble teal">
+                  <ion-icon name="sync-outline"></ion-icon>
+                </div>
+                <ion-badge color="tertiary">Hourly Schedule</ion-badge>
+              </div>
+              <ion-card-subtitle>Last Successful Sync</ion-card-subtitle>
+              <ion-card-title class="metric-value-text">
+                {{ metrics.lastSuccessfulSync ? metrics.lastSuccessfulSync : 'No Sync Yet' }}
+              </ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <p class="metric-desc">Two-way Google Profile sync</p>
+              <div class="metric-footer">
+                <span class="card-subnote">Controlled per business profile</span>
+              </div>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+
+        <!-- 4. Sync Issues -->
+        <ion-col size="12" size-sm="6" size-lg="6">
+          <ion-card class="metric-card">
+            <ion-card-header>
+              <div class="metric-header">
+                <div class="icon-bubble amber">
+                  <ion-icon name="alert-circle-outline"></ion-icon>
+                </div>
+                <ion-badge [color]="metrics.syncIssuesCount === 0 ? 'success' : 'danger'">
+                  {{ metrics.syncIssuesCount === 0 ? 'All Clear' : metrics.syncIssuesCount + ' Issues' }}
+                </ion-badge>
+              </div>
+              <ion-card-subtitle>Sync Issues</ion-card-subtitle>
+              <ion-card-title class="metric-value">{{ metrics.syncIssuesCount }}</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <p class="metric-desc">Failed updates or authorization conflicts</p>
+              <div class="metric-footer">
+                <a routerLink="/businesses" class="card-link">
+                  Inspect Errors
+                  <ion-icon name="arrow-forward-outline"></ion-icon>
+                </a>
+              </div>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+
+        <!-- 5. Recent Changes -->
+        <ion-col size="12" size-sm="6" size-lg="6">
+          <ion-card class="metric-card">
+            <ion-card-header>
+              <div class="metric-header">
+                <div class="icon-bubble green">
+                  <ion-icon name="time-outline"></ion-icon>
+                </div>
+                <ion-badge color="medium">Audit Logs</ion-badge>
+              </div>
+              <ion-card-subtitle>Recent Changes</ion-card-subtitle>
+              <ion-card-title class="metric-value">{{ metrics.recentChangesCount }}</ion-card-title>
+            </ion-card-header>
+            <ion-card-content>
+              <p class="metric-desc">Tracked audit records and dispatched actions</p>
+              <div class="metric-footer">
+                <a routerLink="/change-history" class="card-link">
+                  View Audit History
+                  <ion-icon name="arrow-forward-outline"></ion-icon>
+                </a>
+              </div>
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    </ion-grid>
+
+    <!-- Recent Activity Feed -->
+    <div class="section-header">
+      <h3>Recent Activity & Audit Trail</h3>
+      <span class="hint-label">Latest syncs, profile edits, and automated operations</span>
+    </div>
+
+    <div class="activity-feed-card">
+      @if (summaryLoading) {
+        <div class="feed-placeholder">Loading recent activity...</div>
+      } @else if (recentActivity.length === 0) {
+        <div class="feed-placeholder empty">No recent activity recorded yet.</div>
+      } @else {
+        <div class="activity-list">
+          @for (item of recentActivity; track item.id) {
+            <div class="activity-row">
+              <div class="activity-icon" [class.success]="item.status === 'success'" [class.failed]="item.status === 'failed'" [class.pending]="item.status === 'pending'">
+                <ion-icon [name]="item.status === 'success' ? 'checkmark-circle-outline' : (item.status === 'failed' ? 'alert-circle-outline' : 'time-outline')"></ion-icon>
+              </div>
+              <div class="activity-details">
+                <div class="activity-top">
+                  <span class="activity-action">{{ item.action_type | titlecase }}</span>
+                  <span class="activity-target">{{ item.location_name || ('Business #' + item.business_id) }}</span>
+                  @if (item.field_name) {
+                    <span class="activity-field">({{ item.field_name }})</span>
+                  }
+                </div>
+                <div class="activity-meta">
+                  <span class="activity-time">{{ item.created_at }}</span>
+                  <ion-badge [color]="item.status === 'success' ? 'success' : (item.status === 'failed' ? 'danger' : 'warning')">{{ item.status }}</ion-badge>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Quick Navigation Cards -->
+    <div class="section-header">
+      <h3>Quick Actions</h3>
+      <span class="hint-label">Jump directly to primary operational tools</span>
+    </div>
+
+    <ion-grid>
+      <ion-row>
+        <ion-col size="12" size-md="4">
+          <ion-card class="action-card" routerLink="/businesses">
+            <ion-card-header>
+              <div class="action-icon">
+                <ion-icon name="business-outline"></ion-icon>
+              </div>
+              <ion-card-title>Businesses & In-Page Sync</ion-card-title>
+              <ion-card-subtitle>Manage Profile Info & Run Sync</ion-card-subtitle>
+            </ion-card-header>
+            <ion-card-content>
+              Review authorized locations, edit profile capabilities, and trigger synchronization with Google.
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+
+        <ion-col size="12" size-md="4">
+          <ion-card class="action-card" routerLink="/reviews">
+            <ion-card-header>
+              <div class="action-icon">
+                <ion-icon name="star-outline"></ion-icon>
+              </div>
+              <ion-card-title>Customer Reviews</ion-card-title>
+              <ion-card-subtitle>Manual & 4/5-Star AI Replies</ion-card-subtitle>
+            </ion-card-header>
+            <ion-card-content>
+              Inspect reviews, manually reply, or verify strict AI automation (allowed for 4-5 stars only).
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+
+        <ion-col size="12" size-md="4">
+          <ion-card class="action-card" routerLink="/google-accounts">
+            <ion-card-header>
+              <div class="action-icon">
+                <ion-icon name="logo-google"></ion-icon>
+              </div>
+              <ion-card-title>Google Accounts</ion-card-title>
+              <ion-card-subtitle>OAuth 2.0 Authorization</ion-card-subtitle>
+            </ion-card-header>
+            <ion-card-content>
+              Authorize Google accounts with offline access to automatically retrieve and manage GBP locations.
+            </ion-card-content>
+          </ion-card>
+        </ion-col>
+      </ion-row>
+    </ion-grid>
+  </div>
+</ion-content>

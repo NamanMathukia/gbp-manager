@@ -1,0 +1,42 @@
+<ion-app>
+  <div class="app-frame" [class.signed-in]="session.user() && title !== 'Sign in'">
+  <div class="workspace" #workspace>
+    <aside class="sidebar" [class.open]="menuOpen" id="workspace-navigation">
+      <a class="brand" routerLink="/dashboard" (click)="menuOpen = false">
+        <span class="brand-mark">GB</span>
+        <span><strong>Profile Manager</strong><small>Business platform</small></span>
+      </a>
+      <nav aria-label="Workspace">
+        <p class="nav-label">Workspace</p>
+        @for (item of navigation; track item.path) {
+          <a [routerLink]="['/', item.path]" routerLinkActive="selected" ariaCurrentWhenActive="page" (click)="menuOpen = false">
+            <ion-icon [name]="item.icon" aria-hidden="true"></ion-icon>{{ item.label }}
+          </a>
+        }
+      </nav>
+    </aside>
+    @if (menuOpen) {
+      <button class="scrim" type="button" aria-label="Close navigation" (click)="menuOpen = false"></button>
+    }
+    <main id="main-content">
+      <header class="topbar" [class.dashboard-header]="title === 'Dashboard'">
+        <button class="menu-button" type="button" aria-label="Toggle navigation" aria-controls="workspace-navigation" [attr.aria-expanded]="menuOpen" (click)="menuOpen = !menuOpen">
+          <ion-icon name="menu-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <div class="page-title"><small>Google Business Profile</small><h1>{{ title }}</h1></div>
+        <form class="search top-search" (ngSubmit)="searchBusinesses()">
+          <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+          <input name="businessSearch" aria-label="Search businesses" placeholder="Search businesses..." [(ngModel)]="search">
+        </form>
+        @if (session.user(); as user) {
+          <div class="profile"><span><strong>{{ user.name }}</strong><small>{{ user.email }}</small></span><button type="button" (click)="signOut()">Sign out</button></div>
+        }
+      </header>
+      @if (logoutError) { <p role="alert">{{ logoutError }}</p> }
+      <router-outlet />
+    </main>
+  </div>
+  </div>
+</ion-app>
+
+

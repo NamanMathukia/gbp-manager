@@ -1,0 +1,124 @@
+<section class="page" [class.dashboard]="screen === 'dashboard'">
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+  @if (busy()) { <p role="status">Loading workspace…</p> }
+  @if (error()) { <p class="notice" role="alert">{{ error() }}</p> }
+  @if (!busy()) {
+  @switch (screen) {
+    @case ('dashboard') {
+      <div class="section-intro">
+        <div><h2>Business overview</h2><p>Monitor your locations, Google connections, and recent profile activity.</p></div>
+        <a class="button primary" routerLink="/google-accounts">Manage Google Accounts</a>
+      </div>
+      @if (summary(); as result) {
+        <div class="metrics">
+          <article class="metric"><span>Total Businesses</span><strong>{{ result.metrics.total_businesses }}</strong><small>Imported locations</small></article>
+          <article class="metric"><span>Connected Google Accounts</span><strong>{{ result.metrics.connected_accounts }}</strong><small>Workspace connections</small></article>
+          <article class="metric"><span>Last Successful Sync</span><strong class="time-value">{{ (result.metrics.last_successful_sync | date:'MMM d, h:mm a') || 'Never' }}</strong><small>Latest business update</small></article>
+          <article class="metric"><span>Sync Issues</span><strong>{{ result.metrics.sync_issues }}</strong><small>Locations requiring attention</small></article>
+        </div>
+        <section class="panel quick-panel">
+          <div class="panel-heading"><div><h2>Quick actions</h2></div></div>
+          <div class="quick-grid">
+            <a class="quick-action" routerLink="/google-accounts"><div><strong>Connect Google Account</strong><small>Authorize access to your profiles</small></div></a>
+            <a class="quick-action" routerLink="/businesses"><div><strong>View Businesses</strong><small>Browse imported locations</small></div></a>
+            <a class="quick-action" routerLink="/reviews"><div><strong>View Reviews</strong><small>Read imported customer feedback</small></div></a>
+            <a class="quick-action" routerLink="/change-history"><div><strong>View Change History</strong><small>Inspect your workspace activity</small></div></a>
+          </div>
+        </section>
+        <section class="panel recent-panel">
+          <div class="panel-heading"><div><h2>Recent Changes</h2><p>{{ result.metrics.recent_changes }} recorded changes</p></div><a class="text-link" routerLink="/change-history">View change history</a></div>
+          <div class="table-scroll" role="region" aria-label="Recent changes" tabindex="0">
+            <table>
+              <thead><tr><th>Business</th><th>Change made</th><th>Date &amp; time</th><th>Status</th></tr></thead>
+              <tbody>
+                @for (change of result.recent_activity; track change.id) {
+                  <tr><td><strong>{{ change.location_name || 'Google account' }}</strong></td><td>{{ change.action_type.replaceAll('_', ' ') }}</td><td>{{ change.created_at | date:'MMM d, h:mm a' }}</td><td><span class="badge">{{ change.status }}</span></td></tr>
+                } @empty { <tr><td colspan="4" class="empty">Your workspace has no recorded changes yet.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    }
+    @case ('google-accounts') {
+      <div class="section-intro">
+        <div><h2>Connected Google accounts</h2><p>Authorize GBP Manager to access the business profiles you manage.</p></div>
+        <a class="button primary" [href]="connectUrl">Connect Google Account</a>
+      </div>
+      <div class="card-grid">
+        @for (account of accounts(); track account.id) {
+          <article class="panel account-card">
+            <div class="account-heading"><div class="identity"><span><strong>{{ account.name || account.email }}</strong><small>{{ account.email }}</small></span></div><span class="badge">{{ account.status === 'active' ? 'Connected' : 'Needs attention' }}</span></div>
+            <dl class="details-grid account-details"><div><dt>Connected on</dt><dd>{{ account.connected_at | date:'MMM d, y' }}</dd></div></dl>
+            <div class="actions compact">
+              @if (account.status === 'active') {
+                <button type="button" [disabled]="connecting()" (click)="importLocations(account.id)">Import locations</button>
+              }
+              <button type="button" [disabled]="connecting()" (click)="disconnect(account.id)">Disconnect</button>
+            </div>
+            @if (importError(); as failure) {
+              @if (failure.accountId === account.id) {
+                <p class="notice" role="alert"><span><strong>Location import failed.</strong> {{ failure.message }}</span></p>
+              }
+            }
+          </article>
+        } @empty {
+          @if (!error()) { <div class="panel empty">Connect a Google account to import its locations.</div> }
+        }
+      </div>
+    }
+    @case ('businesses') {
+      @if (business(); as location) {
+        <a class="text-link back-link" routerLink="/businesses">All business locations</a>
+        <section class="panel">
+          <div class="panel-heading"><div><h2>{{ location.location_name }}</h2><p>{{ location.primary_category }}</p></div><a class="button" routerLink="/change-history" [queryParams]="{ business: location.id }">View history</a></div>
+          <dl class="details-grid profile-details">
+            <div><dt>Location</dt><dd>{{ location.address_line1 }} {{ location.city }}</dd></div>
+            <div><dt>Phone</dt><dd>{{ location.phone_number || '—' }}</dd></div>
+            <div><dt>Website</dt><dd>{{ location.website_url || '—' }}</dd></div>
+            <div><dt>Last successful sync</dt><dd>{{ (location.last_sync_at | date:'MMM d, h:mm a') || 'Never' }}</dd></div>
+          </dl>
+        </section>
+      } @else if (!error()) {
+        <section class="panel">
+          <div class="panel-heading"><div><h2>All Business Locations</h2><p>Locations imported from your connected accounts.</p></div><span class="count">{{ businesses().length }} businesses</span></div>
+          <div class="table-scroll" role="region" aria-label="Business locations" tabindex="0">
+            <table><thead><tr><th>Business</th><th>Category</th><th>Location</th><th>Google account</th><th>Sync status</th></tr></thead>
+              <tbody>
+                @for (location of businesses(); track location.id) {
+                  <tr><td><a class="identity" routerLink="/businesses" [queryParams]="{ location: location.id }"><strong>{{ location.location_name }}</strong></a></td><td>{{ location.primary_category }}</td><td>{{ location.city }}</td><td>{{ location.account_email }}</td><td><span class="badge">{{ location.sync_status }}</span></td></tr>
+                } @empty { <tr><td colspan="5" class="empty">No matching locations. <a class="text-link" routerLink="/google-accounts">Manage connections</a></td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    }
+    @case ('change-history') {
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Profile change history</h2><p>Recent activity in your workspace.</p></div></div>
+        <div class="table-scroll" role="region" aria-label="Change history" tabindex="0">
+          <table><thead><tr><th>Timestamp</th><th>Business</th><th>Change</th><th>Previous value</th><th>New value</th><th>Status</th></tr></thead>
+            <tbody>
+              @for (change of changes(); track change.id) {
+                <tr><td>{{ change.created_at | date:'MMM d, h:mm a' }}</td><td><strong>{{ change.location_name || 'Google account' }}</strong></td><td>{{ change.action_type.replaceAll('_', ' ') }}</td><td><details><summary>Before</summary>{{ change.previous_value || '—' }}</details></td><td><details><summary>After</summary>{{ change.new_value || '—' }}</details></td><td><span class="badge">{{ change.status }}</span></td></tr>
+              } @empty { <tr><td colspan="6" class="empty">No recorded changes.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+    @case ('reviews') {
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Review inbox</h2><p>Customer feedback for your connected business locations.</p></div></div>
+        @for (review of reviews(); track review.id) {
+          <article class="review-row"><div><strong>{{ review.reviewer_name }}</strong><p>{{ review.location_name }}</p></div><div><strong>{{ review.star_rating }} / 5</strong><p>{{ review.comment }}</p></div><span class="badge">{{ review.reply_status }}</span></article>
+        } @empty { <p class="empty">No customer reviews have been imported.</p> }
+      </section>
+    }
+    @case ('settings') {
+      <section class="panel"><div class="panel-heading"><div><h2>Workspace preferences</h2><p>Settings are unavailable in this release.</p></div></div></section>
+    }
+  }
+  }
+</section>

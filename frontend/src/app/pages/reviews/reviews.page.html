@@ -1,0 +1,226 @@
+<ion-header [translucent]="true" class="ion-no-border">
+  <ion-toolbar class="main-toolbar">
+    <ion-buttons slot="start">
+      <ion-menu-button></ion-menu-button>
+    </ion-buttons>
+    <ion-title>Reviews</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="loadReviews()" fill="clear" size="small">
+        <ion-icon slot="icon-only" name="refresh-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="reviews-content">
+  <div class="page-container">
+    <div class="page-header">
+      <div>
+        <h2 class="page-title">Reviews & Reply Management</h2>
+        <p class="page-subtitle">
+          Monitor customer reviews, submit official responses, and verify the 4/5-star AI automation guardrail.
+        </p>
+      </div>
+    </div>
+
+    <!-- AI Automation Rule Architecture Card -->
+    <ion-card class="rule-card">
+      <ion-card-header>
+        <div class="rule-header-row">
+          <div class="rule-icon-wrap">
+            <ion-icon name="shield-checkmark-outline"></ion-icon>
+          </div>
+          <div>
+            <ion-card-title>AI Automation Guardrail Policy</ion-card-title>
+            <ion-card-subtitle>Enforced in CodeIgniter Backend & ReviewModel</ion-card-subtitle>
+          </div>
+        </div>
+      </ion-card-header>
+      <ion-card-content>
+        <p class="rule-text">
+          Automated AI-generated replies are strictly permitted <strong>ONLY for 4-star and 5-star reviews</strong>.
+          Under no condition may 1-star, 2-star, or 3-star reviews be replied to automatically.
+        </p>
+
+        <!-- Test Case Validator Sandbox -->
+        <div class="rule-tester">
+          <span class="tester-label">Test Rating Policy Engine Live:</span>
+          <div class="star-selector">
+            @for (s of [1, 2, 3, 4, 5]; track s) {
+              <button
+                type="button"
+                class="star-btn"
+                [class.selected]="testRating === s"
+                [class.eligible]="s >= 4"
+                [class.ineligible]="s <= 3"
+                (click)="evaluateTestRating(s)">
+                {{ s }} ★
+              </button>
+            }
+          </div>
+
+          @if (testingAi) {
+            <div class="eval-loading">
+              <ion-spinner name="crescent"></ion-spinner>
+              <span>Evaluating rating against backend policy...</span>
+            </div>
+          } @else if (testEligibilityResult) {
+            <div class="eval-result" [class.allowed]="testEligibilityResult.eligible" [class.denied]="!testEligibilityResult.eligible">
+              <ion-icon [name]="testEligibilityResult.eligible ? 'checkmark-circle-outline' : 'close-circle-outline'"></ion-icon>
+              <div>
+                <strong>{{ testEligibilityResult.eligible ? 'ELIGIBLE' : 'BLOCKED' }}:</strong>
+                {{ testEligibilityResult.reason }}
+                @if (testEligibilityResult.reply) {
+                  <div class="eval-reply">
+                    <em>Sample AI Response:</em> "{{ testEligibilityResult.reply }}"
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </ion-card-content>
+    </ion-card>
+
+    <!-- Star Rating Filter Bar -->
+    <div class="filters-bar">
+      <span class="filter-label">Filter by Rating:</span>
+      <div class="filter-buttons">
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="selectedRating === null"
+          (click)="filterByRating(null)">
+          All Reviews
+        </button>
+        @for (r of [5, 4, 3, 2, 1]; track r) {
+          <button
+            type="button"
+            class="filter-pill"
+            [class.active]="selectedRating === r"
+            (click)="filterByRating(r)">
+            {{ r }} ★
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- Loading / Error States -->
+    @if (loading) {
+      <div class="status-box loading">
+        <ion-spinner name="dots"></ion-spinner>
+        <span>Loading customer reviews...</span>
+      </div>
+    } @else if (errorMessage) {
+      <div class="status-box error">
+        <ion-icon name="alert-circle-outline"></ion-icon>
+        <span>{{ errorMessage }}</span>
+      </div>
+    } @else if (reviews.length === 0) {
+      <div class="empty-state-card">
+        <div class="empty-icon-wrap">
+          <ion-icon name="chatbubble-ellipses-outline"></ion-icon>
+        </div>
+        <h3>No Customer Reviews Found</h3>
+        <p>No reviews match the selected filter criteria.</p>
+      </div>
+    } @else {
+      <!-- Reviews List -->
+      <div class="reviews-list">
+        @for (review of reviews; track review.id) {
+          <ion-card class="review-card">
+            <ion-card-header>
+              <div class="review-header-row">
+                <div class="reviewer-meta">
+                  <div class="reviewer-avatar">
+                    {{ review.reviewer_name.charAt(0) }}
+                  </div>
+                  <div>
+                    <h4 class="reviewer-name">{{ review.reviewer_name }}</h4>
+                    <span class="review-location">{{ review.location_name || 'Business Location' }}</span>
+                  </div>
+                </div>
+                <div class="review-badges">
+                  <div class="star-display">
+                    @for (starNum of [1, 2, 3, 4, 5]; track starNum) {
+                      <ion-icon [name]="starNum <= review.star_rating ? 'star' : 'star-outline'" [class.filled]="starNum <= review.star_rating"></ion-icon>
+                    }
+                  </div>
+                  <ion-badge [color]="review.reply_status === 'replied' ? 'success' : 'warning'">
+                    {{ review.reply_status }}
+                  </ion-badge>
+                  <ion-badge [color]="review.ai_eligible ? 'tertiary' : 'medium'">
+                    {{ review.ai_eligible ? 'AI Eligible' : 'Manual Only' }}
+                  </ion-badge>
+                </div>
+              </div>
+            </ion-card-header>
+
+            <ion-card-content>
+              <p class="review-comment">"{{ review.comment || 'No written comment provided.' }}"</p>
+              <span class="review-date">{{ review.review_created_at }}</span>
+
+              <!-- Existing Reply Display -->
+              @if (review.reply_comment) {
+                <div class="reply-bubble">
+                  <div class="reply-header">
+                    <strong>Owner Reply:</strong>
+                    @if (review.ai_reply_generated) {
+                      <ion-badge color="tertiary">AI Generated</ion-badge>
+                    }
+                    <span class="reply-time">{{ review.reply_updated_at }}</span>
+                  </div>
+                  <p class="reply-text">{{ review.reply_comment }}</p>
+                </div>
+              }
+
+              <!-- Action Bar -->
+              <div class="review-actions">
+                <ion-button size="small" fill="outline" color="primary" (click)="openReplyEditor(review)">
+                  <ion-icon slot="start" name="send-outline"></ion-icon>
+                  {{ review.reply_comment ? 'Edit Reply' : 'Write Reply' }}
+                </ion-button>
+
+                @if (review.ai_eligible) {
+                  <ion-button size="small" fill="clear" color="tertiary" (click)="triggerAiDryRun(review)">
+                    <ion-icon slot="start" name="sparkles-outline"></ion-icon>
+                    Simulate AI Reply (Dry Run)
+                  </ion-button>
+                } @else {
+                  <span class="rule-hint">1-3★: AI automation prohibited</span>
+                }
+              </div>
+
+              <!-- Reply Editor Box -->
+              @if (activeReplyReviewId === review.id) {
+                <div class="reply-editor-box">
+                  <textarea
+                    [(ngModel)]="replyText"
+                    placeholder="Type your response to {{ review.reviewer_name }}..."
+                    rows="3"
+                    class="reply-textarea"></textarea>
+
+                  @if (replyFeedback) {
+                    <div class="feedback-msg" [class.success]="replyFeedback.success" [class.error]="!replyFeedback.success">
+                      {{ replyFeedback.message }}
+                    </div>
+                  }
+
+                  <div class="editor-buttons">
+                    <ion-button size="small" fill="clear" color="medium" (click)="closeReplyEditor()">Cancel</ion-button>
+                    <ion-button size="small" fill="solid" color="primary" [disabled]="submittingReply || !replyText.trim()" (click)="submitManualReply(review.id)">
+                      @if (submittingReply) {
+                        <ion-spinner name="crescent" slot="start"></ion-spinner>
+                      }
+                      Publish Reply
+                    </ion-button>
+                  </div>
+                </div>
+              }
+            </ion-card-content>
+          </ion-card>
+        }
+      </div>
+    }
+  </div>
+</ion-content>
