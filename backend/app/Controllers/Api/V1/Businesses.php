@@ -4,7 +4,6 @@ namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;
 use App\Models\BusinessModel;
-use App\Models\GoogleAccountModel;
 use App\Models\ChangeHistoryModel;
 use CodeIgniter\HTTP\ResponseInterface;
 use Throwable;
@@ -14,13 +13,11 @@ use App\Services\BusinessProfileImportFailure;
 class Businesses extends BaseController
 {
     private BusinessModel $businessModel;
-    private GoogleAccountModel $accountModel;
     private ChangeHistoryModel $historyModel;
 
     public function __construct()
     {
         $this->businessModel = new BusinessModel();
-        $this->accountModel  = new GoogleAccountModel();
         $this->historyModel  = new ChangeHistoryModel();
     }
 

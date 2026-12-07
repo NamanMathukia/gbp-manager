@@ -1,58 +1,17 @@
-# System Architecture
+# System architecture
 
-## 1. System Topology
-The application follows a decoupled client-server architecture:
+GBP Manager runs an Angular 22 and Ionic 9 frontend on port 8100, a CodeIgniter 4.7 API on port 8090, and MySQL or MariaDB for workspace state. The frontend sends JSON requests to the API. The backend holds the OAuth credentials and makes Google API calls.
 
-```
-+-------------------------------------------------------+
-|             Frontend (Ionic 8 + Angular 18/19)        |
-|             Port: 8100 (Dev Server)                   |
-|  - App Shell / 6-Item Sidebar Navigation              |
-|  - Standalone Components & Reactive Services (RxJS)   |
-|  - ApiService (BaseUrl config, error interceptors)    |
-+---------------------------+---------------------------+
-                            | JSON / REST over HTTP
-                            v
-+-------------------------------------------------------+
-|             Backend (CodeIgniter 4.7)                 |
-|             Port: 8090 (Spark Server)                 |
-|  - Routes (/api/v1/...)                               |
-|  - CORS & Security Filters                            |
-|  - Controllers (Request validation & JSON response)   |
-|  - Services (Google API, Sync, Review Automation)     |
-|  - Models & Migrations                                |
-+---------------------------+---------------------------+
-                            |
-           +----------------+----------------+
-           |                                 |
-           v                                 v
-+-----------------------+        +------------------------+
-|   MySQL Database      |        |  Google My Business    |
-|   (gmb_management_db) |        |  & GBP APIs (OAuth 2.0)|
-+-----------------------+        +------------------------+
-```
+## Frontend
 
-## 2. Frontend Architecture
-- **Framework:** Ionic Framework with Angular (Standalone components).
-- **Navigation:** Fixed sidebar with 6 required routes (`/dashboard`, `/businesses`, `/reviews`, `/change-history`, `/google-accounts`, `/settings`).
-- **State & Data Access:** Centralized `ApiService` injectable handling standard JSON envelope responses `{ success: boolean, message: string, data: any }`.
-- **Styling:** Modern SaaS aesthetic with curated color palettes, responsive side-menu, cards, chips, and modals.
+The application shell provides the six workspace destinations. Angular lazy-loads the login under `pages/auth` and the signed-in workspace under `pages/workspace`. The workspace page keeps a shared layout for the dashboard, businesses, reviews, change history, Google Accounts, and settings. `WorkspaceSession` tracks the signed-in user. `ApiService` provides typed requests, consistent error handling, and session and CSRF headers where required.
 
-## 3. Backend Architecture
-- **Framework:** CodeIgniter 4.7 with strict PSR-4 namespaces (`App\...`).
-- **Routing:** Explicit RESTful routing grouped under `api/v1` in `app/Config/Routes.php`.
-- **Response Format:** Uniform JSON contract:
-  ```json
-  {
-    "success": true,
-    "message": "Human readable message",
-    "data": { ... }
-  }
-  ```
-- **Security:**
-  - Strict CORS filter restricting origins to `http://localhost:8100` and `http://localhost:4200`.
-  - Database credentials and Google API secrets stored in `.env`.
-  - OAuth tokens encrypted using CodeIgniter's `Encryption` service before persistence.
+## Backend
 
-## 4. Background Processing & CLI
-- Scheduled operations (sync checks, scheduled post publishing) run via CodeIgniter Spark CLI commands (`php spark gbp:sync`, `php spark gbp:publish-posts`) suitable for Windows Task Scheduler or crontab.
+Explicit routes in `backend/app/Config/Routes.php` map versioned API requests to controllers. Google sign-in establishes an app session. A separate Google authorization grants access to Business Profile locations. Workspace endpoints require that session and scope database reads and writes to its owner. Write requests also require the session's CSRF token. CORS allows configured frontend origins. OAuth credentials are read from server configuration and Google tokens are encrypted before persistence.
+
+Domain services handle location discovery, profile changes, reviews, and per-location post publication. Changes and publication results are recorded in the audit history. Local AI drafting uses Ollama over loopback. The model has no Google credentials or publishing access.
+
+## Scheduled jobs
+
+CodeIgniter Spark exposes `gbp:sync`, `gbp:publish-posts`, and `gbp:reply-reviews`. An external scheduler starts these commands. Review auto-publishing requires workspace opt-in and server-side first-party authorization. See the [local setup guide](HOW_TO_USE.md) for configuration and the [API inventory](API_INVENTORY.md) for HTTP endpoints.

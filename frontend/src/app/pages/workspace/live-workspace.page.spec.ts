@@ -3,9 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { environment } from '../environments/environment';
+import { environment } from '../../../environments/environment';
 import { LiveWorkspacePage } from './live-workspace.page';
-import { WorkspaceSession } from './services/workspace-session';
+import { WorkspaceSession } from '../../services/workspace-session';
 
 describe('LiveWorkspacePage', () => {
   it('imports reviews from the selected business using the authenticated API', async () => {

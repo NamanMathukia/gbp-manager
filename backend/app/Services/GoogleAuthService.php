@@ -5,7 +5,6 @@ namespace App\Services;
 use Google\Client as GoogleClient;
 use Google\Service\Oauth2 as GoogleOauth2Service;
 use Exception;
-use Throwable;
 
 class GoogleAuthService
 {
@@ -127,20 +126,6 @@ class GoogleAuthService
             $refreshed['refresh_token'] = $this->encryptToken($tokenPayload['refresh_token']);
         }
         return $refreshed;
-    }
-
-    /**
-     * Revoke token with Google.
-     */
-    public function revokeToken(string $encryptedAccessToken): bool
-    {
-        try {
-            $token = $this->decryptToken($encryptedAccessToken);
-            return (bool) $this->client->revokeToken($token);
-        } catch (Throwable $e) {
-            log_message('error', 'Token revocation error: ' . $e->getMessage());
-            return false;
-        }
     }
 
     /**

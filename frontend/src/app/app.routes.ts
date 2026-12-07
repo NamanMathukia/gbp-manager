@@ -5,12 +5,12 @@ const screens = ['dashboard', 'businesses', 'reviews', 'change-history', 'google
 
 export const routes: Routes = [
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-  { path: 'login', loadComponent: () => import('./login.page').then(module => module.LoginPage) },
+  { path: 'login', loadComponent: () => import('./pages/auth/login.page').then(module => module.LoginPage) },
   ...screens.map(screen => ({
     path: screen,
     data: { screen },
     canActivate: [requireSession],
-    loadComponent: () => import('./live-workspace.page').then(module => module.LiveWorkspacePage),
+    loadComponent: () => import('./pages/workspace/live-workspace.page').then(module => module.LiveWorkspacePage),
   })),
   { path: '**', redirectTo: 'dashboard' },
 ];

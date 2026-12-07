@@ -4,7 +4,7 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
-import { ApiService, BusinessItem, ChangeHistoryItem, DashboardSummaryData, ReviewData, ReviewReplyPolicy, PostData } from './services/api.service';
+import { ApiService, BusinessItem, ChangeHistoryItem, DashboardSummaryData, ReviewData, ReviewReplyPolicy, PostData } from '../../services/api.service';
 
 interface ConnectedAccount {
   id: number;
@@ -161,7 +161,7 @@ export class LiveWorkspacePage {
   }
 
   previewReply(review: ReviewData) {
-    this.perform(() => this.api.testAiAutomation({ review_id: review.id, dry_run: true })
+    this.perform(() => this.api.previewReviewReply(review.id)
       .pipe(tap(result => { this.replyDrafts[review.id] = result.data.draft; })));
   }
 

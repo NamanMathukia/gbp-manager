@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { WorkspaceSession } from './services/workspace-session';
+import { WorkspaceSession } from '../../services/workspace-session';
 
 @Component({
   template: `

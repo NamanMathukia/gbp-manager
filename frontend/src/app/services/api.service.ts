@@ -5,20 +5,10 @@ import { environment } from '../../environments/environment';
 
 import { WorkspaceSession } from './workspace-session';
 
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T> {
   success: boolean;
   message: string;
   data: T;
-}
-
-export interface HealthData {
-  service: string;
-  status: 'ok' | 'degraded';
-  environment: string;
-  time_utc: string;
-  database: {
-    status: 'up' | 'down';
-  };
 }
 
 export interface DashboardMetricsData {
@@ -120,12 +110,8 @@ export interface ChangeHistoryItem {
 export interface AppSettings {
   ai_dry_run: boolean;
   ai_allowed_ratings: number[];
-  ai_template_5_star: string;
-  ai_template_4_star: string;
   sync_interval_minutes: number;
   auto_sync_enabled: boolean;
-  token_encryption_cipher: string;
-  google_scopes: string[];
 }
 
 export interface BusinessItem {
@@ -156,13 +142,6 @@ export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly session = inject(WorkspaceSession);
   public readonly baseUrl = environment.apiBaseUrl;
-
-  /**
-   * Health ping to backend API.
-   */
-  getHealth(): Observable<ApiResponse<HealthData>> {
-    return this.get<HealthData>('/health');
-  }
 
   /**
    * Dashboard 5 mandatory metrics and recent activity.
@@ -197,8 +176,8 @@ export class ApiService {
   /**
    * Test AI automation for a review.
    */
-  testAiAutomation(payload: { review_id?: number; star_rating?: number; comment?: string; reviewer_name?: string; dry_run?: boolean }): Observable<ApiResponse<any>> {
-    return this.post<any>('/reviews/automate-test', payload);
+  previewReviewReply(reviewId: number): Observable<ApiResponse<{ draft: string; dry_run: boolean }>> {
+    return this.post('/reviews/automate-test', { review_id: reviewId, dry_run: true });
   }
 
   /**
@@ -212,8 +191,8 @@ export class ApiService {
   /**
    * Fetch single business detail & field capabilities.
    */
-  getBusinessDetail(id: number): Observable<ApiResponse<{ business: BusinessItem; capabilities: any }>> {
-    return this.get<{ business: BusinessItem; capabilities: any }>(`/businesses/${id}`);
+  getBusinessDetail(id: number): Observable<ApiResponse<{ business: BusinessItem; capabilities: Record<string, { read: boolean; write: boolean }> }>> {
+    return this.get<{ business: BusinessItem; capabilities: Record<string, { read: boolean; write: boolean }> }>(`/businesses/${id}`);
   }
 
   /**
@@ -221,13 +200,6 @@ export class ApiService {
    */
   updateBusiness(id: number, fields: Partial<BusinessItem>): Observable<ApiResponse<BusinessItem>> {
     return this.put<BusinessItem>(`/businesses/${id}`, fields);
-  }
-
-  /**
-   * Trigger in-page business sync.
-   */
-  syncBusiness(id: number): Observable<ApiResponse<{ business_id: number; sync_status: string; last_sync_at: string }>> {
-    return this.post<{ business_id: number; sync_status: string; last_sync_at: string }>(`/businesses/${id}/sync`, {});
   }
 
   /**
@@ -298,24 +270,10 @@ export class ApiService {
   }
 
   /**
-   * Google Accounts: List connected accounts.
-   */
-  getGoogleAccounts(): Observable<ApiResponse<any[]>> {
-    return this.get<any[]>('/accounts');
-  }
-
-  /**
    * Google Accounts: Disconnect account.
    */
   disconnectGoogleAccount(id: number): Observable<ApiResponse<{ id: number }>> {
     return this.delete<{ id: number }>(`/accounts/${id}`);
-  }
-
-  /**
-   * Google Accounts: Get OAuth consent URL.
-   */
-  getOAuthUrl(): Observable<ApiResponse<{ url: string }>> {
-    return this.get<{ url: string }>('/accounts/oauth-url');
   }
 
   getReviewPolicies() {
@@ -334,13 +292,13 @@ export class ApiService {
       .pipe(catchError(this.handleError));
   }
 
-  post<T>(endpoint: string, body: any): Observable<ApiResponse<T>> {
+  post<T>(endpoint: string, body: unknown): Observable<ApiResponse<T>> {
     return this.http
       .post<ApiResponse<T>>(`${this.baseUrl}${endpoint}`, body, this.writeOptions)
       .pipe(catchError(this.handleError));
   }
 
-  put<T>(endpoint: string, body: any): Observable<ApiResponse<T>> {
+  put<T>(endpoint: string, body: unknown): Observable<ApiResponse<T>> {
     return this.http
       .put<ApiResponse<T>>(`${this.baseUrl}${endpoint}`, body, this.writeOptions)
       .pipe(catchError(this.handleError));
