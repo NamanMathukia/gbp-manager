@@ -1,5 +1,7 @@
 <?php
 
+// Requires a signed-in Google identity for workspace routes and checks CSRF on all writes.
+
 namespace App\Filters;
 
 use CodeIgniter\Filters\FilterInterface;

@@ -1,5 +1,7 @@
 <?php
 
+// Allows separate workspaces to authorize the same Google account or location without sharing records.
+
 namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;

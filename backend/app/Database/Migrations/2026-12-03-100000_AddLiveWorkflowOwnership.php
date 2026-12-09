@@ -1,4 +1,6 @@
 <?php
+
+// Adds ownership and Google parent resources required by the live publication and sync workflows.
 namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;

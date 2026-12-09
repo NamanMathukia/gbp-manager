@@ -1,5 +1,7 @@
 <?php
 
+// Creates the initial business, review, post, and audit tables used by later additive migrations.
+
 namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;

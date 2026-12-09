@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Fallback browser document for requests rejected before a controller can respond. -->
 <html lang="en">
 <head>
     <meta charset="utf-8">

@@ -1,4 +1,6 @@
 <?php
+
+// Builds and checks local Ollama reply drafts without passing Google credentials to the model.
 namespace App\Services;
 
 use App\Models\ReviewModel;

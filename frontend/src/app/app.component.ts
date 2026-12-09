@@ -1,3 +1,4 @@
+// Owns the workspace shell, primary navigation, search entry point, and logout.
 import { Component, ElementRef, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';

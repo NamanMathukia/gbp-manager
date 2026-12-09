@@ -1,4 +1,6 @@
 <?php
+
+// Checks the editable location fields and constructs Google update masks and nested values.
 namespace App\Services;
 
 use InvalidArgumentException;

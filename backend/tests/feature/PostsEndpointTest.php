@@ -1,4 +1,6 @@
 <?php
+
+// Checks drafting, scheduling, time zones, editing, and isolation without publishing to Google.
 namespace Tests\Feature;
 
 use Tests\Support\WorkspaceFeatureCase;
@@ -18,6 +20,31 @@ final class PostsEndpointTest extends WorkspaceFeatureCase
         $this->request('POST', 'posts/' . $created['id'] . '/publish-now', [], 'another-owner')->assertStatus(404);
         $this->request('DELETE', 'posts/' . $created['id'])->assertStatus(200);
         self::assertSame('cancelled', $this->data($this->request('GET', 'posts'))[0]['status']);
+    }
+
+    public function testStoresOffsetScheduleAsUtcAndRejectsImpossibleDates(): void
+    {
+        $instant = (new \DateTimeImmutable('+2 hours'))->setTimezone(new \DateTimeZone('Asia/Kolkata'));
+        $body = ['summary' => 'Scheduled update', 'business_ids' => [$this->businessId]];
+        $created = $this->data($this->request('POST', 'posts', $body + [
+            'scheduled_at' => $instant->format(DATE_ATOM),
+        ]), 201);
+        self::assertSame($instant->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'),
+            $created['scheduled_at']);
+        $this->request('POST', 'posts', $body + ['scheduled_at' => '2099-02-30T12:00:00+05:30'])
+            ->assertStatus(422);
+    }
+
+    public function testSchedulesInAChosenUserTimeZone(): void
+    {
+        $local = (new \DateTimeImmutable('+2 hours', new \DateTimeZone('Asia/Kolkata')))->format('Y-m-d\TH:i');
+        $created = $this->data($this->request('POST', 'posts', [
+            'summary' => 'Local time update', 'business_ids' => [$this->businessId],
+            'scheduled_local_time' => $local, 'schedule_timezone' => 'Asia/Kolkata',
+        ]), 201);
+        $expected = (new \DateTimeImmutable($local . ':00+05:30'))->setTimezone(new \DateTimeZone('UTC'));
+        self::assertSame($expected->format('Y-m-d H:i:s'), $created['scheduled_at']);
+        self::assertSame('Asia/Kolkata', json_decode($created['post_details'], true)['schedule_timezone']);
     }
 
     public function testFailedPublicationDoesNotCreateASimulatedGooglePostId(): void

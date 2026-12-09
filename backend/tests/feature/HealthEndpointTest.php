@@ -1,5 +1,7 @@
 <?php
 
+// Verifies the public health response and database status contract.
+
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\FeatureTestTrait;
 

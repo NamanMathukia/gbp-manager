@@ -1,5 +1,7 @@
 <?php
 
+// Adds optional category-specific post content while retaining existing drafts and schedules.
+
 namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;

@@ -1,4 +1,6 @@
 <?php
+
+// Stores reply methods by rating and checks downgrade, opt-in, and first-party authorization rules.
 namespace App\Services;
 
 use App\Models\ReviewModel;

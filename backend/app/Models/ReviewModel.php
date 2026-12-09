@@ -1,5 +1,7 @@
 <?php
 
+// Persists imported reviews and provides the shared rating guard for automatic reply paths.
+
 namespace App\Models;
 
 use CodeIgniter\Model;

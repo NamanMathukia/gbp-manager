@@ -1,4 +1,6 @@
 <?php
+
+// Checks reply policy validation, per-rating behavior, and automatic publishing authorization.
 namespace Tests\Feature;
 
 use Tests\Support\WorkspaceFeatureCase;

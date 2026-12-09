@@ -54,6 +54,7 @@ class Cookie extends BaseConfig
      *
      * Cookie will only be set if a secure HTTPS connection exists.
      */
+    // Local development uses HTTP. Set cookie.secure in an HTTPS deployment.
     public bool $secure = false;
 
     /**

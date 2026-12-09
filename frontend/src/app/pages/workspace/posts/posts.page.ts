@@ -1,3 +1,4 @@
+// Lists Google posts by business and displays local drafts and per-location publication activity.
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -6,7 +7,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 import { ApiService, BusinessItem, PostData } from '../../../services/api.service';
 
-import { EventDetails, GooglePost, GooglePostList, googlePostId, postDateValue } from './post-details';
+import {
+  EventDetails, GooglePost, GooglePostList, eventHasTimes, googlePostId, postDateValue, postScheduleInstant,
+  savedPostTimeZone,
+} from './post-details';
 
 @Component({
   imports: [DatePipe, FormsModule, RouterLink],
@@ -63,6 +67,7 @@ export class PostsPage {
   }
 
   private fetchGoogle(pageToken = '') {
+    // Google page tokens are specific to the selected business location.
     const query = pageToken ? '?page_token=' + encodeURIComponent(pageToken) : '';
     return this.api.get<GooglePostList>(this.locationPath() + query).pipe(tap(({ data }) => {
       const rows = data.localPosts ?? [];
@@ -71,10 +76,19 @@ export class PostsPage {
     }));
   }
 
+  scheduledLabel(post: PostData): string {
+    if (!post.scheduled_at) return '';
+    const timeZone = savedPostTimeZone(post.post_details);
+    const label = new Intl.DateTimeFormat(undefined, { timeZone, dateStyle: 'medium', timeStyle: 'short' })
+      .format(postScheduleInstant(post.scheduled_at));
+    return label + ' (' + timeZone + ')';
+  }
+
   eventDates(event: EventDetails) {
     const { startDate, endDate, startTime, endTime } = event.schedule;
-    const start = postDateValue(startDate, startTime).replace('T', ' ');
-    const end = postDateValue(endDate, endTime).replace('T', ' ');
+    const timed = eventHasTimes(event);
+    const start = postDateValue(startDate, timed ? startTime : undefined).replace('T', ' ');
+    const end = postDateValue(endDate, timed ? endTime : undefined).replace('T', ' ');
     return start === end ? start : start + ' to ' + end;
   }
 

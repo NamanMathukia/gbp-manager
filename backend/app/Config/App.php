@@ -133,6 +133,7 @@ class App extends BaseConfig
      * @see https://www.php.net/manual/en/timezones.php for list of timezones
      *      supported by PHP.
      */
+    // Database timestamps and worker comparisons use UTC. Angular formats them in the user's zone.
     public string $appTimezone = 'UTC';
 
     /**

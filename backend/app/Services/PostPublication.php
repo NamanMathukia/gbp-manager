@@ -1,4 +1,6 @@
 <?php
+
+// Claims a draft or due schedule once, publishes it per location, and saves each result in Change History.
 namespace App\Services;
 
 use App\Models\ChangeHistoryModel;
@@ -14,6 +16,10 @@ final class PostPublication
         if (!$post) {
             return null;
         }
+        // Keep an unpublished post retryable if its local attachment has no active public URL.
+        if (in_array($post['status'], ['draft', 'scheduled'], true)) {
+            PostMediaStorage::forPublication($post, $owner);
+        }
         $claim = $db->table('posts')->where('id', $id)->where('owner_sub', $owner)
             ->whereIn('status', $scheduledOnly ? ['scheduled'] : ['draft', 'scheduled']);
         if ($scheduledOnly) {
@@ -27,6 +33,13 @@ final class PostPublication
 
         // A draft edit may have committed between the original read and our publication claim.
         $post = $db->table('posts')->where('id', $id)->where('owner_sub', $owner)->get()->getRowArray();
+        try {
+            $publicationPost = PostMediaStorage::forPublication($post, $owner);
+        } catch (\InvalidArgumentException $error) {
+            $db->table('posts')->where('id', $id)->where('status', 'publishing')
+                ->update(['status' => $post['scheduled_at'] ? 'scheduled' : 'draft']);
+            throw $error;
+        }
         $failed = false;
         $audit = model(ChangeHistoryModel::class);
         foreach ($this->withDestinations($post)['destinations'] as $destination) {
@@ -41,7 +54,7 @@ final class PostPublication
                 if (!$business) {
                     throw new RuntimeException('The location no longer has an active connection.');
                 }
-                $resource = LiveBusinessProfile::forBusiness($business, $owner)->publish($business, $post);
+                $resource = LiveBusinessProfile::forBusiness($business, $owner)->publish($business, $publicationPost);
             } catch (Throwable $error) {
                 $failed = true;
                 $message = $error instanceof BusinessProfileImportFailure ? $error->getMessage()

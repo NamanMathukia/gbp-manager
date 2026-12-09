@@ -1,11 +1,15 @@
 <?php
+
+// Validates detailed profile edits, submits them to Google, and records the intended changes for confirmation.
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;
-use App\Models\ChangeHistoryModel;
 use App\Services\BusinessProfileDiscovery;
 use App\Services\BusinessProfileImportFailure;
 use App\Services\LiveBusinessProfile;
+use App\Services\ProfileAttributes;
+use App\Services\ProfileEditConfirmation;
+use App\Services\ProfileFields;
 use CodeIgniter\HTTP\ResponseInterface;
 use InvalidArgumentException;
 use Throwable;
@@ -50,39 +54,36 @@ final class ProfileEditor extends BaseController
         if (!is_array($input) || array_is_list($input)) throw new InvalidArgumentException('Send a nonempty object of changed fields.');
 
         $current = $attributes ? $google->profileAttributes($business) : $google->editableProfile($business);
-        $previous = $attributes ? array_intersect_key(array_column($current, 'value', 'id'), $input)
-            : array_intersect_key($current + ['description' => $current['profile']['description'] ?? null,
-                'openingDate' => $current['openInfo']['openingDate'] ?? null, 'status' => $current['openInfo']['status'] ?? null], $input);
+        if ($attributes) {
+            [$wire] = ProfileAttributes::patch($input, $current);
+            $edits = ProfileEditConfirmation::attributeEdits($input, $current, $wire);
+        } else {
+            [$wire] = ProfileFields::patch($input, $current, LiveBusinessProfile::allowsMapPin());
+            $edits = ProfileEditConfirmation::locationEdits($input, $current, $wire);
+        }
+        $audit = new ProfileEditConfirmation();
+        $submittedAt = gmdate('Y-m-d H:i:s');
+        $recorded = false;
+        // Record the patch as pending before the subsequent Google readback can fail.
+        $submitted = static function () use ($audit, $business, $edits, $submittedAt, &$recorded): void {
+            $audit->record($business, $edits, $submittedAt);
+            $recorded = true;
+        };
         try {
             if ($attributes) {
-                $result = $google->saveProfileAttributes($business, $input, $current);
-            } else {
-                $result = $google->saveProfileFields($business, $input, $current);
-                if (empty($result['name']) || empty($result['title'])) throw new \RuntimeException('Incomplete profile readback.');
-                $summary = (new BusinessProfileDiscovery())->mapLocation($result);
-                db_connect()->table('businesses')->where('id', $business['id'])->update($summary);
+                return $google->saveProfileAttributes($business, $input, $current, $submitted);
             }
-        } catch (InvalidArgumentException $error) {
-            throw $error;
+            $result = $google->saveProfileFields($business, $input, $current, $submitted);
         } catch (Throwable $error) {
-            $this->record($business, $attributes, $previous, $input, 'Google did not confirm the update.');
+            if (!$recorded) {
+                $audit->record($business, $edits, $submittedAt, ProfileEditConfirmation::rejection($error));
+            }
             throw $error;
         }
-        $this->record($business, $attributes, $previous, $input, null);
+        if (empty($result['name']) || empty($result['title'])) throw new \RuntimeException('Incomplete profile readback.');
+        $summary = (new BusinessProfileDiscovery())->mapLocation($result);
+        db_connect()->table('businesses')->where('id', $business['id'])->update($summary);
         return $result;
-    }
-
-    private function record(array $business, bool $attributes, array $previous, array $changes, ?string $error): void
-    {
-        if (!model(ChangeHistoryModel::class)->record([
-            'business_id' => $business['id'], 'google_account_id' => $business['google_account_id'],
-            'action_type' => $attributes ? 'profile_attributes_updated' : 'profile_updated',
-            'entity_type' => 'business', 'entity_id' => (string) $business['id'],
-            'field_name' => $attributes ? 'attributes' : 'profile',
-            'previous_value' => json_encode($previous ?: (object) [], JSON_THROW_ON_ERROR),
-            'new_value' => json_encode($changes, JSON_THROW_ON_ERROR),
-            'status' => $error ? 'failed' : 'success', 'error_details' => $error,
-        ])) throw new \RuntimeException('Could not record the profile change.');
     }
 
     private function withLocation(int $id, callable $operation): ResponseInterface

@@ -1,4 +1,6 @@
 <?php
+
+// Reads and updates workspace sync preferences. Review reply policies have their own endpoint.
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;

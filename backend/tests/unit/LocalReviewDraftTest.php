@@ -1,4 +1,6 @@
 <?php
+
+// Checks local review draft formatting and redaction without requiring Ollama.
 namespace Tests\Unit;
 
 use App\Services\ReviewDraft;

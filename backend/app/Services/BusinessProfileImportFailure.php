@@ -1,5 +1,7 @@
 <?php
 
+// Translates Google HTTP errors into user-facing messages without returning raw credentials or payloads.
+
 namespace App\Services;
 
 use RuntimeException;

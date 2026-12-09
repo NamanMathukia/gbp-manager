@@ -1,21 +1,21 @@
 <?php
 
+// Accepts authenticated uploads and serves attachments by opaque key for Google to download.
+
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;
 use App\Services\LocalPostContent;
+use App\Services\PostMediaStorage;
 use CodeIgniter\HTTP\ResponseInterface;
-use InvalidArgumentException;
 
 final class PostMedia extends BaseController
 {
-    private const FORMATS = ['image/jpeg' => 'PHOTO', 'image/png' => 'PHOTO', 'video/mp4' => 'VIDEO'];
-
     public function upload(): ResponseInterface
     {
         $file = $this->request->getFile('file');
         $mime = $file && $file->isValid() ? $file->getMimeType() : '';
-        $type = self::FORMATS[$mime] ?? null;
+        $type = PostMediaStorage::FORMATS[$mime] ?? null;
         if (!$type || $file->getSize() < 1 || $file->getSize() > ($type === 'PHOTO' ? 5 : 30) * 1024 * 1024) {
             return $this->response->setStatusCode(422)->setJSON([
                 'message' => 'Choose a JPEG or PNG up to 5 MB, or an MP4 up to 30 MB.',
@@ -31,8 +31,9 @@ final class PostMedia extends BaseController
             }
         }
 
+        // The opaque key doubles as Google's download capability. Workspace ownership stays in local metadata.
         $key = bin2hex(random_bytes(24));
-        if (!LocalPostContent::https(self::url($key))) {
+        if (!LocalPostContent::https(PostMediaStorage::url($key))) {
             return $this->response->setStatusCode(503)->setJSON([
                 'message' => 'Post uploads require a publicly reachable HTTPS post media endpoint.',
             ]);
@@ -49,7 +50,7 @@ final class PostMedia extends BaseController
 
     public function show(string $key): ResponseInterface
     {
-        $metadata = self::metadata($key);
+        $metadata = PostMediaStorage::metadata($key);
         if (!$metadata) {
             return $this->response->setStatusCode(404);
         }
@@ -59,28 +60,4 @@ final class PostMedia extends BaseController
             ->setBody(file_get_contents(WRITEPATH . 'post-media/' . $key));
     }
 
-    public static function resolve(string $key, string $owner): array
-    {
-        $metadata = self::metadata($key);
-        $url = self::url($key);
-        if (!$metadata || $metadata['owner'] !== $owner || !LocalPostContent::https($url)) {
-            throw new InvalidArgumentException('Upload the attachment again and check the HTTPS media endpoint.');
-        }
-        return [self::FORMATS[$metadata['mime']], $url];
-    }
-
-    private static function url(string $key): string
-    {
-        return rtrim((string) env('posts.publicMediaBaseUrl', ''), '/') . '/' . $key;
-    }
-
-    private static function metadata(string $key): ?array
-    {
-        if (!preg_match('/^[a-f0-9]{48}$/D', $key)) {
-            return null;
-        }
-        $path = WRITEPATH . 'post-media/' . $key;
-        return is_file($path) && is_file($path . '.json')
-            ? json_decode(file_get_contents($path . '.json'), true) : null;
-    }
 }

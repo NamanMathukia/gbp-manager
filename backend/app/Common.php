@@ -1,5 +1,7 @@
 <?php
 
+// Application-wide function overrides belong here. Keep workflow rules in their domain services.
+
 /**
  * The goal of this file is to allow developers a location
  * where they can overwrite core procedural functions and

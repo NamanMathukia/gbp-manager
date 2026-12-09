@@ -1,3 +1,4 @@
+// Tracks the local view of the session and redirects unauthenticated route requests to login.
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';

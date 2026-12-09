@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Generic production error page that keeps exception details in server logs. -->
 <html>
 <head>
     <meta charset="UTF-8">

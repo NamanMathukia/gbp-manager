@@ -1,4 +1,6 @@
 <?php
+
+// Checks Google account listing and ownership boundaries with local fixtures.
 namespace Tests\Feature;
 
 use Tests\Support\WorkspaceFeatureCase;

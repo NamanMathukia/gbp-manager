@@ -34,6 +34,7 @@ class Cors extends BaseConfig
          *   - ['http://localhost:8080']
          *   - ['https://www.example.com']
          */
+        // Keep this list explicit because workspace cookies are sent with API requests.
         'allowedOrigins' => [
             'http://localhost:8100',
             'http://localhost:4200',

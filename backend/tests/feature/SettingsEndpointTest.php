@@ -1,4 +1,6 @@
 <?php
+
+// Checks that workspace preference reads and writes stay scoped to the signed-in owner.
 namespace Tests\Feature;
 
 use Tests\Support\WorkspaceFeatureCase;

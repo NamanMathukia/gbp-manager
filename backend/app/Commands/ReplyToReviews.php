@@ -1,4 +1,6 @@
 <?php
+
+// Entry point for explicitly authorized automatic review replies in the first-party workspace.
 namespace App\Commands;
 
 use App\Services\AutomaticReviewReplies;

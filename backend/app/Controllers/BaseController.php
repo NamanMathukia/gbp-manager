@@ -1,5 +1,7 @@
 <?php
 
+// Provides the shared CodeIgniter controller lifecycle for API and browser-facing controllers.
+
 namespace App\Controllers;
 
 use CodeIgniter\Controller;

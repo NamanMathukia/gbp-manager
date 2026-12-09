@@ -1,5 +1,7 @@
 <?php
 
+// Lists workspace locations, exposes summary edits, and runs manual profile sync and confirmation checks.
+
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;
@@ -8,6 +10,7 @@ use App\Models\ChangeHistoryModel;
 use CodeIgniter\HTTP\ResponseInterface;
 use Throwable;
 use App\Services\LiveBusinessProfile;
+use App\Services\ProfileEditConfirmation;
 use App\Services\BusinessProfileImportFailure;
 
 class Businesses extends BaseController
@@ -169,17 +172,35 @@ class Businesses extends BaseController
         }
         $db = db_connect();
         $startedTransaction = false;
+        $confirmation = new ProfileEditConfirmation();
+        $edits = [];
+        $recorded = false;
+        $submittedAt = null;
         try {
             $google = LiveBusinessProfile::forBusiness($business, $owner);
-            $profile = $fields ? $google->patchLocation($business, $fields) : $google->location($business);
+            // An edit submission and a pull have different meanings for Last successful sync.
+            if ($fields) {
+                $edits = ProfileEditConfirmation::legacyEdits($fields, $google->editableProfile($business));
+                $submittedAt = gmdate('Y-m-d H:i:s');
+                $profile = $google->patchLocation($business, $fields,
+                    static function () use ($confirmation, $business, $edits, $submittedAt, &$recorded): void {
+                        $confirmation->record($business, $edits, $submittedAt);
+                        $recorded = true;
+                    });
+                $db->table('businesses')->where('id', $id)->update($profile + ['updated_at' => gmdate('Y-m-d H:i:s')]);
+                return $this->result(200, 'Profile edits submitted to Google. Check Change History for confirmation.',
+                    array_replace($business, $profile));
+            }
+            $profile = $google->location($business);
             $updated = $profile + ['sync_status' => 'synced', 'last_sync_at' => gmdate('Y-m-d H:i:s'), 'updated_at' => gmdate('Y-m-d H:i:s'), 'sync_error' => null];
             $db->transException(true)->transStart();
             $startedTransaction = true;
             $db->table('businesses')->where('id', $id)->update($updated);
-            if (!$this->audit($business, $fields ? 'profile_updated' : 'profile_synced', $profile, null)
-                || !$db->transComplete()) {
+            if (!$this->audit($business, 'profile_synced', $profile, null) || !$db->transComplete()) {
                 throw new \RuntimeException('Could not save the profile audit.');
             }
+            $startedTransaction = false;
+            $confirmation->reconcile($google, $business);
             return $this->result(200, 'Profile synchronized with Google.', array_replace($business, $updated));
         } catch (Throwable $error) {
             if ($startedTransaction) {
@@ -188,8 +209,14 @@ class Businesses extends BaseController
             }
             $message = $error instanceof BusinessProfileImportFailure ? $error->getMessage()
                 : 'The operation could not be confirmed. Sync the profile before retrying an edit.';
-            $db->table('businesses')->where('id', $id)->update(['sync_status' => 'error', 'sync_error' => $message, 'updated_at' => gmdate('Y-m-d H:i:s')]);
-            $this->audit($business, $fields ? 'profile_updated' : 'profile_synced', $fields, $message);
+            if ($fields) {
+                if (!$recorded && $submittedAt !== null) {
+                    $confirmation->record($business, $edits, $submittedAt, ProfileEditConfirmation::rejection($error));
+                }
+            } else {
+                $db->table('businesses')->where('id', $id)->update(['sync_status' => 'error', 'sync_error' => $message, 'updated_at' => gmdate('Y-m-d H:i:s')]);
+                $this->audit($business, 'profile_synced', [], $message);
+            }
             return $this->result(502, $message);
         }
     }

@@ -1,4 +1,6 @@
 <?php
+
+// Checks workspace business listing and access to business details.
 namespace Tests\Feature;
 
 use Tests\Support\WorkspaceFeatureCase;

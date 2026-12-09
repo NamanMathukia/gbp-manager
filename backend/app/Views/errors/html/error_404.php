@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Fallback browser document for missing routes and resources. -->
 <html lang="en">
 <head>
     <meta charset="utf-8">

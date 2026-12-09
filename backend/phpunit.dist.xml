@@ -20,6 +20,7 @@
         </report>
     </coverage>
 
+    <!-- Unit tests mock integrations. Feature tests use transactional database fixtures. -->
     <testsuites>
         <testsuite name="App">
             <directory>./tests</directory>

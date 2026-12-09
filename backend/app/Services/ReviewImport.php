@@ -1,4 +1,6 @@
 <?php
+
+// Upserts Google reviews and existing replies by location and records the import outcome.
 namespace App\Services;
 
 use App\Models\ChangeHistoryModel;

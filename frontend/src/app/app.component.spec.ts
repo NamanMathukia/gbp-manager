@@ -1,3 +1,4 @@
+// Verifies the workspace sidebar exposes the expected destinations in order.
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';

@@ -1,5 +1,7 @@
 <?php
 
+// Handles Google account authorization, token encryption, and refresh for Business Profile calls.
+
 namespace App\Services;
 
 use Google\Client as GoogleClient;

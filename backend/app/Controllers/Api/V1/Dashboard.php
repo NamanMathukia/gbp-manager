@@ -1,5 +1,7 @@
 <?php
 
+// Aggregates business, connection, sync, and activity metrics for the signed-in workspace.
+
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;

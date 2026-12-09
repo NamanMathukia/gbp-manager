@@ -1,3 +1,4 @@
+// Initializes the browser testing environment for Angular component and utility tests.
 // Polyfills for running unit tests under jsdom (the default Vitest environment).
 // Ionic components such as ion-menu and ion-split-pane query `window.matchMedia`,
 // which jsdom does not implement.

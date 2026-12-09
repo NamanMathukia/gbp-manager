@@ -1,5 +1,7 @@
 <?php
 
+// Creates the application session from Google identity claims. Business Profile permissions use the Accounts controller.
+
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;
@@ -37,6 +39,7 @@ final class Auth extends BaseController
     {
         $session = session();
         $pending = $session->get('google_login');
+        // OAuth state, nonce, and PKCE verifier are single-use and scoped to this browser session.
         $session->remove('google_login');
         $state = $this->request->getGet('state');
         $code = $this->request->getGet('code');
@@ -59,6 +62,7 @@ final class Auth extends BaseController
                 return redirect()->to($failure);
             }
 
+            // Rotate the session before storing the verified Google subject as the workspace owner.
             $session->regenerate(true);
             $session->remove('oauth_state');
             $session->set('app_user', [

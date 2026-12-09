@@ -1,5 +1,7 @@
 <?php
 
+// Exercises Google error translation using fixture responses and quota details.
+
 namespace Tests\Unit;
 
 use App\Services\BusinessProfileImportFailure;

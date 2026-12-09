@@ -1,4 +1,6 @@
 <?php
+
+// Handles drafts, schedules, and edits to published posts through workspace-scoped business locations.
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;
@@ -8,6 +10,8 @@ use App\Services\LocalPostContent;
 use App\Services\BusinessProfileImportFailure;
 use InvalidArgumentException;
 use App\Services\PostPublication;
+use App\Services\PostSchedule;
+use App\Services\PostMediaStorage;
 use CodeIgniter\HTTP\ResponseInterface;
 use Throwable;
 
@@ -33,6 +37,14 @@ final class Posts extends BaseController
         try {
             $details = LocalPostContent::details($input);
             $content = $this->content($input, $details['topic_type'], $previous);
+            $key = $input['media_key'] ?? null;
+            // Keep an unchanged attachment tied to its file when the dev tunnel address rotates.
+            if ($key === null && $content['media_url'] === ($previous['media_url'] ?? null) && $previous) {
+                $key = PostMediaStorage::savedKey($previous, $this->owner());
+            }
+            if ($key !== null && $content['media_type'] !== 'NONE') {
+                $details['media_key'] = $key;
+            }
         } catch (InvalidArgumentException $error) {
             return $this->result(422, $error->getMessage());
         }
@@ -41,13 +53,13 @@ final class Posts extends BaseController
             return $this->result(422, 'Choose at least one business location.');
         }
 
-        $scheduled = $input['scheduled_at'] ?? null;
-        if ($scheduled !== null) {
-            if (!is_string($scheduled) || !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/D', $scheduled)
-                || strtotime($scheduled) <= time()) {
-                return $this->result(422, 'Use a future ISO 8601 schedule with a timezone.');
+        try {
+            [$scheduled, $scheduleZone] = PostSchedule::parse($input);
+            if ($scheduleZone !== null) {
+                $details['schedule_timezone'] = $scheduleZone;
             }
-            $scheduled = gmdate('Y-m-d H:i:s', strtotime($scheduled));
+        } catch (InvalidArgumentException $error) {
+            return $this->result(422, $error->getMessage());
         }
 
         $businesses = [];
@@ -73,6 +85,7 @@ final class Posts extends BaseController
                 $post['id'] = (int) $db->insertID();
             } else {
                 $query = $db->table('posts')->where('id', $id)->where('owner_sub', $this->owner());
+                // Lock the draft before replacing destinations so editing cannot race the publication claim.
                 $locked = $db->query($query->getCompiledSelect() . ($db->DBDriver === 'MySQLi' ? ' FOR UPDATE' : ''))
                     ->getRowArray();
                 if (!$locked || !in_array($locked['status'], ['draft', 'scheduled'], true) || $locked !== $previous) {
@@ -132,6 +145,8 @@ final class Posts extends BaseController
         try {
             $post = (new PostPublication())->publish($id, $this->owner());
             return $post ? $this->result(200, 'Publication status retrieved.', $post) : $this->result(404, 'Post not found.');
+        } catch (InvalidArgumentException $error) {
+            return $this->result(503, $error->getMessage());
         } catch (Throwable) {
             db_connect()->transRollback();
             return $this->result(502, 'Publication could not be confirmed. Check Google before rescheduling.');
@@ -250,8 +265,11 @@ final class Posts extends BaseController
         $actionUrl = $input['call_to_action_url'] ?? null;
         $media = $input['media_type'] ?? $previous['media_type'] ?? 'NONE';
         $url = $input['media_url'] ?? $previous['media_url'] ?? null;
-        if (!empty($input['media_key'])) {
-            [$media, $url] = PostMedia::resolve((string) $input['media_key'], $this->owner());
+        if (isset($input['media_key'])) {
+            if (!is_string($input['media_key'])) {
+                throw new InvalidArgumentException('Choose a valid attachment.');
+            }
+            [$media, $url] = PostMediaStorage::resolve($input['media_key'], $this->owner());
         }
         if (mb_strlen($summary) > 1500 || ($summary === '' && !in_array($topic, ['EVENT', 'OFFER'], true))
             || !in_array($media, ['NONE', 'PHOTO', 'VIDEO'], true) || ($media !== 'NONE' && !LocalPostContent::https($url))

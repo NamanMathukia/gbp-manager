@@ -1,4 +1,6 @@
 <?php
+
+// Exercises profile field validation and generated Google payloads using sample profile data.
 namespace Tests\Unit;
 
 use App\Services\ProfileAttributes;

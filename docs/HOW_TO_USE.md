@@ -56,9 +56,23 @@ To run scheduled sync or publishing, configure Windows Task Scheduler to launch 
 
 ## Posts
 
-Run `php spark migrate` in `backend` after starting MySQL. Open **Posts** in the sidebar. Select a location to list its Google posts. Choose **New post** or **Edit** to open the editor. Use the editor to draft an Update, Event, or Offer for one or more locations. Choose Publish now on a saved draft, or provide a future time and run the scheduled publication job. Google controls which profiles can publish each post type and whether a submission passes review.
+Run `php spark migrate` in `backend` after starting MySQL. Open **Posts** in the sidebar. Select a location to list its Google posts. Choose **New post** or **Edit** to open the editor. Use the editor to draft an Update, Event, or Offer for one or more locations. Choose Publish now on a saved draft, or enter a future publish time and choose its time zone. The editor defaults to your browser time zone and remembers the zone on each scheduled post. The backend converts the chosen time to UTC and sends the post when it is due. Events and Offers use calendar dates and times at each business location. Google controls which profiles can publish each post type and whether a submission passes review.
 
-The file picker accepts JPEG and PNG photos from 10 KB to 5 MB with a minimum size of 250 by 250 pixels, and MP4 videos up to 30 MB. For media publication, set `posts.publicMediaBaseUrl` in `backend/.env` to the publicly reachable HTTPS URL for `/api/v1/post-media`. Google downloads attachments from this endpoint using unguessable file URLs. A development reverse proxy or tunnel can expose just this GET path while the app runs locally. Allow requests without cookies and keep the endpoint reachable until Google has processed any posts that use it. Set PHP's `upload_max_filesize` to at least 30M and `post_max_size` to a larger value such as 32M, and allow the same request size at the proxy. Uploaded files live in `backend/writable/post-media`. Keep this directory outside the public web root.
+The file picker accepts JPEG and PNG photos from 10 KB to 5 MB with a minimum size of 250 by 250 pixels, and MP4 videos up to 30 MB.
+
+### Run the backend and attachment tunnel together
+
+Install `cloudflared` once (on Windows, `winget install --id Cloudflare.cloudflared --exact`). Stop any existing PHP server on port 8090 and close the old proxy and tunnel terminals. With MySQL running, start the backend from `backend`.
+
+```powershell
+php spark gbp:run
+```
+
+The command starts the API on port 8090, serves saved media through a separate loopback listener, and starts a Cloudflare Quick Tunnel for that listener. The temporary address is passed to the API automatically. PHP serves only individual media downloads through the tunnel. Keep the command running until Google processes uploaded media. Use Ctrl+C to stop it. If the executable is installed elsewhere, pass `--cloudflared "C:\path\to\cloudflared.exe"`.
+
+`php spark gbp:run` checks due posts every minute. Add `--jobs` to also run enabled profile sync, or pass `--no-jobs` if an external scheduler runs your jobs. Keep the built-in frontend dev server and MySQL running as usual. Saved local attachments use the active tunnel address when published, including drafts saved before a tunnel restart.
+
+For separately hosted media, set `posts.publicMediaBaseUrl` to the publicly reachable HTTPS URL for `/api/v1/post-media` in `backend/.env` and start the API as usual. When starting the API separately, for 30 MB videos set PHP's `upload_max_filesize` to at least 30M and `post_max_size` to a larger value such as 32M. The files are stored in `backend/writable/post-media`.
 
 ## 5. Verification
 

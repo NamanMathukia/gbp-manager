@@ -1,5 +1,7 @@
 <?php
 
+// Validates post-specific content and converts the editor values to the Google Local Posts payload.
+
 namespace App\Services;
 
 use InvalidArgumentException;
@@ -48,8 +50,14 @@ final class LocalPostContent
             throw new InvalidArgumentException('Enter valid event dates and times for the business location.');
         }
         $data = [$edge . 'Date' => ['year' => (int) $parts[1], 'month' => (int) $parts[2], 'day' => (int) $parts[3]]];
-        if (isset($parts[4])) {
-            $data[$edge . 'Time'] = ['hours' => (int) $parts[4], 'minutes' => (int) $parts[5]];
+        // Google's TimeInterval requires both times, including for an all-day selection.
+        $end = $edge === 'end';
+        $data[$edge . 'Time'] = [
+            'hours' => isset($parts[4]) ? (int) $parts[4] : ($end ? 23 : 0),
+            'minutes' => isset($parts[5]) ? (int) $parts[5] : ($end ? 59 : 0),
+        ];
+        if ($end && !isset($parts[4])) {
+            $data[$edge . 'Time']['seconds'] = 59;
         }
         return $data;
     }
@@ -68,7 +76,12 @@ final class LocalPostContent
             }
         }
         if (isset($details['event'])) {
-            $body['event'] = $details['event'];
+            $event = $details['event'];
+            $event['schedule'] += [
+                'startTime' => ['hours' => 0, 'minutes' => 0],
+                'endTime' => ['hours' => 23, 'minutes' => 59, 'seconds' => 59],
+            ];
+            $body['event'] = $event;
         }
         if (!empty($details['offer'])) {
             $body['offer'] = $details['offer'];

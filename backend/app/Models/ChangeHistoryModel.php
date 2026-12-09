@@ -1,5 +1,7 @@
 <?php
 
+// Records audit values and holds the status of Google-confirmed profile changes.
+
 namespace App\Models;
 
 use CodeIgniter\Model;
@@ -23,6 +25,8 @@ class ChangeHistoryModel extends Model
         'new_value',
         'status',
         'error_details',
+        'google_confirmation',
+        'confirmed_at',
         'created_at',
     ];
 

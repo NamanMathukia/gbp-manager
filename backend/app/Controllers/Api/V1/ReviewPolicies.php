@@ -1,4 +1,6 @@
 <?php
+
+// Exposes per-rating reply settings and applies the server-side consent rules on save.
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;

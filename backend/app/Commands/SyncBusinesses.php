@@ -1,9 +1,12 @@
 <?php
+
+// Pulls Google profiles for opted-in workspaces and reconciles pending profile edits after a successful pull.
 namespace App\Commands;
 
 use App\Models\ChangeHistoryModel;
 use App\Services\BusinessProfileImportFailure;
 use App\Services\LiveBusinessProfile;
+use App\Services\ProfileEditConfirmation;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 use Throwable;
@@ -30,12 +33,14 @@ final class SyncBusinesses extends BaseCommand
                 ->where('p.auto_sync_enabled', 1)->where('a.status', 'active')
                 ->where('TIMESTAMPADD(MINUTE, p.sync_interval_minutes, COALESCE(b.updated_at, b.created_at)) <= UTC_TIMESTAMP()', null, false)
                 ->orderBy('b.updated_at')->limit(50)->get()->getResultArray();
+            $confirmation = new ProfileEditConfirmation();
             foreach ($businesses as $business) {
                 $now = gmdate('Y-m-d H:i:s');
                 $profile = [];
                 $message = null;
                 try {
-                    $profile = LiveBusinessProfile::forBusiness($business, $business['owner_sub'])->location($business);
+                    $google = LiveBusinessProfile::forBusiness($business, $business['owner_sub']);
+                    $profile = $google->location($business);
                 } catch (Throwable $error) {
                     $message = $error instanceof BusinessProfileImportFailure ? $error->getMessage() : 'Scheduled synchronization failed.';
                     $failed++;

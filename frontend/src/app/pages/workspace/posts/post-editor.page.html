@@ -1,3 +1,4 @@
+<!-- Google posts and local drafts share content fields. Only local drafts expose scheduling and destination selection. -->
 <section class="page">
   @if (error()) { <p class="notice" role="alert">{{ error() }}</p> }
   <section class="panel">
@@ -57,9 +58,18 @@
                 (change)="selectLocation(+location.id, $any($event.target).checked)"> {{ location.location_name }}</label>
             }
           </fieldset>
-          <label>Schedule (optional, your local time)
+          <label>Publish time (optional)
             <input name="schedule" type="datetime-local" [(ngModel)]="draft.schedule">
           </label>
+          @if (draft.schedule) {
+            <label>Publish time zone
+              <select name="scheduleTimeZone" [(ngModel)]="scheduleTimeZone">
+                @for (zone of scheduleTimeZones; track zone) {
+                  <option [value]="zone">{{ zone }}</option>
+                }
+              </select>
+            </label>
+          }
         }
         <div class="actions">
           <button type="submit" class="primary" [disabled]="composer.invalid || busy() || (!editingGoogle && !selected.size)">

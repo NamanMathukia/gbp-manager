@@ -1,4 +1,6 @@
 <?php
+
+// Find due UTC schedules and ask PostPublication to claim and dispatch each post.
 namespace App\Commands;
 
 use App\Services\PostPublication;
@@ -24,6 +26,9 @@ final class PublishScheduledPosts extends BaseCommand
             try {
                 $result = $publisher->publish((int) $post['id'], $post['owner_sub'], true);
                 $failed += (int) (($result['status'] ?? null) === 'failed');
+            } catch (\InvalidArgumentException $error) {
+                $failed++;
+                CLI::error('Post ' . $post['id'] . ': ' . $error->getMessage());
             } catch (Throwable) {
                 $db->transRollback();
                 $db->resetTransStatus();

@@ -18,4 +18,4 @@
 
 ## ADR 005: Independent Status Tracking for Multi-Location Posts
 - **Decision:** Multi-location scheduled posts utilize a `posts` parent table and a `post_destinations` junction table.
-- **Rationale:** Each location publication can succeed or fail independently. A failure on one location should never mark the whole campaign as failed or prevent retries on only the failed targets.
+- **Rationale:** Each location publication can succeed or fail independently. The summary can report a failure while successful destinations retain their individual publication status. Check Google before recreating a post after an ambiguous request.

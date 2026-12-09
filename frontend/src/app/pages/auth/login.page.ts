@@ -1,3 +1,4 @@
+// Starts Google sign-in and explains problems returned by the OAuth callback.
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { WorkspaceSession } from '../../services/workspace-session';

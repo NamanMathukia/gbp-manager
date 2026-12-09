@@ -1,3 +1,4 @@
+// Builds editable tabs from Google profile data and preserves unsaved values when another section is saved.
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';

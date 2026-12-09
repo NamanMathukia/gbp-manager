@@ -1,3 +1,4 @@
+<!-- Show Google posts for the selected location and local drafts with per-destination results. -->
 <section class="page">
   @if (error()) { <p class="notice" role="alert">{{ error() }}</p> }
   @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
@@ -60,7 +61,7 @@
       <article class="post-row">
         <div>
           <strong>{{ post.summary || 'Untitled post' }}</strong>
-          <p>{{ post.status }} @if (post.scheduled_at) { &middot; {{ post.scheduled_at.replace(' ', 'T') + 'Z' | date:'medium' }} }</p>
+          <p>{{ post.status }} @if (post.scheduled_at) { &middot; {{ scheduledLabel(post) }} }</p>
           @for (target of post.destinations ?? []; track target.id) {
             <p>{{ target.location_name }} &middot; {{ target.status }} @if (target.error_message) { &middot; {{ target.error_message }} }</p>
           }

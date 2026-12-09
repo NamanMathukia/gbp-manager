@@ -1,4 +1,6 @@
 <?php
+
+// Checks workspace review visibility and the rules around reply endpoints.
 namespace Tests\Feature;
 
 use Tests\Support\WorkspaceFeatureCase;

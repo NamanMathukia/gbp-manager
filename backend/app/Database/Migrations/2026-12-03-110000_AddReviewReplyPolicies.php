@@ -1,4 +1,6 @@
 <?php
+
+// Stores per-rating reply preferences and the opt-in timestamps used by the review worker.
 namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;

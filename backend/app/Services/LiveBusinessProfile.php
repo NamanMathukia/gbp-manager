@@ -1,4 +1,6 @@
 <?php
+
+// Makes authenticated Google requests for one account and rechecks workspace ownership before selecting a connection.
 namespace App\Services;
 
 use App\Models\GoogleAccountModel;
@@ -8,6 +10,7 @@ use RuntimeException;
 final class LiveBusinessProfile
 {
     private const INFORMATION = 'https://mybusinessbusinessinformation.googleapis.com/v1/';
+    private const INFORMATION_ALPHA = 'https://mybusinessbusinessinformation.googleapis.com/v1alpha/';
     private const MY_BUSINESS = 'https://mybusiness.googleapis.com/v4/';
     private const MASK = 'name,title,categories,storefrontAddress,phoneNumbers,websiteUri,profile';
     private ?string $token = null;
@@ -45,11 +48,12 @@ final class LiveBusinessProfile
         return $this->request('GET', self::INFORMATION . $this->locationName($business), ['readMask' => ProfileFields::MASK]);
     }
 
-    public function saveProfileFields(array $business, array $fields, array $current): array
+    public function saveProfileFields(array $business, array $fields, array $current, ?callable $submitted = null): array
     {
         [$body, $mask] = ProfileFields::patch($fields, $current, self::allowsMapPin());
         $resource = $this->locationName($business);
         $this->request('PATCH', self::INFORMATION . $resource, ['updateMask' => implode(',', $mask)], ['name' => $resource] + $body);
+        if ($submitted) $submitted();
         return $this->editableProfile($business);
     }
 
@@ -85,19 +89,19 @@ final class LiveBusinessProfile
         return ProfileAttributes::describe($definitions, $existing);
     }
 
-    public function saveProfileAttributes(array $business, array $changes, array $current): array
+    public function saveProfileAttributes(array $business, array $changes, array $current, ?callable $submitted = null): array
     {
         [$attributes, $mask] = ProfileAttributes::patch($changes, $current);
         $resource = $this->locationName($business) . '/attributes';
         $this->request('PATCH', self::INFORMATION . $resource, ['attributeMask' => implode(',', $mask)],
             ['name' => $resource, 'attributes' => $attributes]);
+        if ($submitted) $submitted();
         return $this->profileAttributes($business);
     }
 
-    public function patchLocation(array $business, array $fields): array
+    public function patchLocation(array $business, array $fields, ?callable $submitted = null): array
     {
-        $mapping = ['location_name' => 'title', 'website_url' => 'websiteUri', 'phone_number' => 'phoneNumbers.primaryPhone',
-            'profile_description' => 'profile.description'];
+        $mapping = ProfileEditConfirmation::LEGACY_PATHS;
         $body = ['name' => $this->locationName($business)];
         $mask = [];
         foreach ($fields as $field => $value) {
@@ -112,7 +116,26 @@ final class LiveBusinessProfile
             }
         }
         $this->request('PATCH', self::INFORMATION . $body['name'], ['updateMask' => implode(',', $mask)], $body);
+        if ($submitted) $submitted();
         return $this->location($business);
+    }
+
+    public function profileEditStatus(array $business, bool $attributes): array
+    {
+        $resource = $this->locationName($business) . ($attributes ? '/attributes' : '');
+        // The extended view contains consumer-facing values and moderation state for the same location.
+        $response = $this->request('GET', self::INFORMATION_ALPHA . $resource . ':getExtended', []);
+        if (!$attributes) {
+            return $response;
+        }
+        $entries = [];
+        foreach (($response['extendedAttributes'] ?? []) as $entry) {
+            $name = $entry['attributeProvidedByMerchant']['name'] ?? $entry['attributeSeenByConsumers']['name'] ?? '';
+            if (preg_match('#^attributes/[a-z0-9_]+$#D', $name)) {
+                $entries[$name] = $entry;
+            }
+        }
+        return $entries;
     }
 
     public function googleUpdates(array $business): array
@@ -257,6 +280,7 @@ final class LiveBusinessProfile
             }
             $credentials = $auth->refreshAccessToken($this->account['refresh_token']);
             $db = db_connect();
+            // Refresh only the encrypted token version this request read. A concurrent reconnect can replace it.
             $db->table('google_accounts')->where('id', $this->account['id'])
                 ->where('owner_sub', $this->account['owner_sub'])->where('status', 'active')
                 ->where('access_token', $this->account['access_token'])->update($credentials);
@@ -279,7 +303,7 @@ final class LiveBusinessProfile
         $status = $response->getStatusCode();
         if ($status >= 300) {
             throw BusinessProfileImportFailure::fromGoogle($status, $response->getBody(),
-                str_starts_with($url, self::INFORMATION) ? 'My Business Business Information API' : 'Google My Business API',
+                (str_starts_with($url, self::INFORMATION) || str_starts_with($url, self::INFORMATION_ALPHA)) ? 'My Business Business Information API' : 'Google My Business API',
                 str_contains($url, '/localPosts'));
         }
         $responseBody = $response->getBody();

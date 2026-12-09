@@ -1,4 +1,6 @@
 <?php
+
+// Maps Google attribute definitions to editor controls and validates the resulting attribute patch.
 namespace App\Services;
 
 use InvalidArgumentException;
@@ -35,6 +37,7 @@ final class ProfileAttributes
     public static function patch(array $changes, array $current): array
     {
         if (!$changes || count($changes) > 100) throw new InvalidArgumentException('Choose between 1 and 100 attributes.');
+        // Attribute availability and allowed values come from Google's metadata for this profile.
         $definitions = array_column($current, null, 'id');
         $rows = [];
         $mask = [];

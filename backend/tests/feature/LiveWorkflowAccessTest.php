@@ -1,4 +1,6 @@
 <?php
+
+// Checks authentication and authorization at the entry points for live workflows.
 namespace Tests\Feature;
 
 use CodeIgniter\Test\CIUnitTestCase;

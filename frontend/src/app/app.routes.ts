@@ -1,3 +1,4 @@
+// Defines lazy-loaded screens and applies the session guard before entering workspace routes.
 import { Routes } from '@angular/router';
 import { requireSession } from './services/workspace-session';
 

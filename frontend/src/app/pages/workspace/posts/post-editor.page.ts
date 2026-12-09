@@ -1,10 +1,14 @@
+// Loads a draft or Google post and saves only the chosen fields, media, and publish schedule.
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { ApiService, BusinessItem, PostData } from '../../../services/api.service';
-import { EventDetails, GooglePost, OfferDetails, postDateValue } from './post-details';
+import {
+  EventDetails, GooglePost, OfferDetails, eventHasTimes, postDateValue, postScheduleInput, postScheduleInstant,
+  postScheduleTimeZone, postScheduleTimeZones, savedPostTimeZone,
+} from './post-details';
 
 const newDraft = () => ({
   topic_type: 'STANDARD', summary: '', schedule: '', event_title: '', event_start: '', event_end: '',
@@ -29,6 +33,8 @@ export class PostEditorPage {
   readonly busy = signal(false);
   readonly ready = signal(false);
   readonly error = signal('');
+  scheduleTimeZone = postScheduleTimeZone;
+  scheduleTimeZones = postScheduleTimeZones;
   readonly selected = new Set<number>();
   readonly actions: Record<string, string> = {
     NONE: 'None', LEARN_MORE: 'Learn more', BOOK: 'Book', ORDER: 'Order', SHOP: 'Shop',
@@ -80,8 +86,11 @@ export class PostEditorPage {
     this.draft.call_to_action_type = post.call_to_action_type ?? 'NONE';
     this.draft.call_to_action_url = post.call_to_action_url ?? '';
     if (post.scheduled_at) {
-      const time = new Date(post.scheduled_at.replace(' ', 'T') + 'Z');
-      this.draft.schedule = new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      this.scheduleTimeZone = savedPostTimeZone(post.post_details);
+      if (!this.scheduleTimeZones.includes(this.scheduleTimeZone)) {
+        this.scheduleTimeZones = [...this.scheduleTimeZones, this.scheduleTimeZone].sort();
+      }
+      this.draft.schedule = postScheduleInput(postScheduleInstant(post.scheduled_at), this.scheduleTimeZone);
     }
     this.selected.clear();
     for (const target of post.destinations ?? []) this.selected.add(Number(target.business_id));
@@ -95,11 +104,11 @@ export class PostEditorPage {
   }
 
   private fillDraft(type: string, summary: string, event?: EventDetails, offer?: OfferDetails) {
-    this.eventTimes = !!(event?.schedule.startTime || event?.schedule.endTime);
+    this.eventTimes = eventHasTimes(event);
     this.draft = {
       ...newDraft(), topic_type: type, summary, event_title: event?.title ?? '',
-      event_start: postDateValue(event?.schedule.startDate, event?.schedule.startTime),
-      event_end: postDateValue(event?.schedule.endDate, event?.schedule.endTime),
+      event_start: postDateValue(event?.schedule.startDate, this.eventTimes ? event?.schedule.startTime : undefined),
+      event_end: postDateValue(event?.schedule.endDate, this.eventTimes ? event?.schedule.endTime : undefined),
       coupon_code: offer?.couponCode ?? '', redeem_url: offer?.redeemOnlineUrl ?? '', terms: offer?.termsConditions ?? '',
     };
   }
@@ -136,9 +145,20 @@ export class PostEditorPage {
     const post = this.editingGoogle;
     const draftId = this.editingLocal?.id;
     const { schedule, ...content } = this.draft;
+    const previous = this.editingLocal;
+    const original = previous?.scheduled_at ? postScheduleInstant(previous.scheduled_at) : null;
+    // Preserve the exact UTC instant when resaving an unchanged schedule, including legacy offsets.
+    const unchanged = original && this.scheduleTimeZone === savedPostTimeZone(previous?.post_details)
+      && postScheduleInput(original, this.scheduleTimeZone) === schedule;
+    const timing = {
+      scheduled_at: unchanged ? original.toISOString() : null,
+      scheduled_local_time: schedule && !unchanged ? schedule : null,
+      schedule_timezone: schedule ? this.scheduleTimeZone : null,
+    };
     const file = this.attachment;
     const form = new FormData();
     if (file) form.append('file', file);
+    // Upload first so the post request uses a workspace-owned attachment key.
     const upload: Observable<string | undefined> = file
       ? this.api.post<{ key: string }>('/post-media', form).pipe(map(result => result.data.key))
       : of(undefined);
@@ -147,7 +167,7 @@ export class PostEditorPage {
       if (post) {
         return this.api.put<GooglePost>(this.googlePath, { ...payload, fields: this.changedGoogleFields(post) });
       }
-      const body = { ...payload, business_ids: [...this.selected], scheduled_at: schedule ? new Date(schedule).toISOString() : null };
+      const body = { ...payload, business_ids: [...this.selected], ...timing };
       return (draftId ? this.api.put<PostData>('/posts/' + draftId, body) : this.api.post<PostData>('/posts', body));
     }), tap(result => this.returnToPosts(result.message))));
   }
@@ -157,9 +177,10 @@ export class PostEditorPage {
     const fields: string[] = [];
     if (draft.summary !== (post.summary ?? '')) fields.push('summary');
     const event = post.event;
+    const timed = eventHasTimes(event);
     if (event && (draft.event_title !== event.title
-      || draft.event_start !== postDateValue(event.schedule.startDate, event.schedule.startTime)
-      || draft.event_end !== postDateValue(event.schedule.endDate, event.schedule.endTime))) fields.push('event');
+      || draft.event_start !== postDateValue(event.schedule.startDate, timed ? event.schedule.startTime : undefined)
+      || draft.event_end !== postDateValue(event.schedule.endDate, timed ? event.schedule.endTime : undefined))) fields.push('event');
     if (post.topicType === 'OFFER' && (draft.coupon_code !== (post.offer?.couponCode ?? '')
       || draft.redeem_url !== (post.offer?.redeemOnlineUrl ?? '') || draft.terms !== (post.offer?.termsConditions ?? ''))) fields.push('offer');
     if (draft.call_to_action_type !== (post.callToAction?.actionType ?? 'NONE')

@@ -8,7 +8,7 @@ Google Business Profile Manager is an enterprise-grade web application tailored 
 - Execute bidirectional data synchronization with configurable schedules (defaulting to hourly) and manual triggers with full error diagnostics.
 - Monitor and reply to customer reviews, with an AI automation pipeline strictly constrained to 4- and 5-star reviews.
 - Compose, media-attach, schedule, and publish business posts across single or multiple locations simultaneously with per-location status tracking.
-- Maintain an immutable audit log (Change History) documenting field-level modifications, previous/new values, sync tasks, and API outcomes.
+- Maintain Change History with field-level modifications, original and submitted values, sync tasks, and verified outcomes. Confirmation updates the status and timestamp on the audit entry.
 
 ## 2. Core Stakeholder Requirements
 1. **Sidebar Navigation:** Exactly 7 main items: `Dashboard`, `Businesses`, `Reviews`, `Posts`, `Change History`, `Google Accounts`, `Settings`.

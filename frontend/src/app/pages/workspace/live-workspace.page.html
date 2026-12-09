@@ -1,3 +1,4 @@
+<!-- Choose the screen from the active route. Shared notices report API success and failure. -->
 <section class="page" [class.dashboard]="screen === 'dashboard'">
   @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
   @if (busy()) { <p role="status">Loading workspace…</p> }
@@ -13,7 +14,7 @@
         <div class="metrics">
           <article class="metric"><span>Total Businesses</span><strong>{{ result.metrics.total_businesses }}</strong><small>Imported locations</small></article>
           <article class="metric"><span>Connected Google Accounts</span><strong>{{ result.metrics.connected_accounts }}</strong><small>Workspace connections</small></article>
-          <article class="metric"><span>Last Successful Sync</span><strong class="time-value">{{ (result.metrics.last_successful_sync | date:'MMM d, h:mm a') || 'Never' }}</strong><small>Latest business update</small></article>
+          <article class="metric"><span>Last Successful Sync</span><strong class="time-value">{{ (result.metrics.last_successful_sync | workspaceDate:'MMM d, h:mm a ZZZZ') || 'Never' }}</strong><small>Latest business update</small></article>
           <article class="metric"><span>Sync Issues</span><strong>{{ result.metrics.sync_issues }}</strong><small>Locations requiring attention</small></article>
         </div>
         <section class="panel quick-panel">
@@ -32,7 +33,7 @@
               <thead><tr><th>Business</th><th>Change made</th><th>Date &amp; time</th><th>Status</th></tr></thead>
               <tbody>
                 @for (change of result.recent_activity; track change.id) {
-                  <tr><td><strong>{{ change.location_name || 'Google account' }}</strong></td><td>{{ change.action_type.replaceAll('_', ' ') }}</td><td>{{ change.created_at | date:'MMM d, h:mm a' }}</td><td><span class="badge">{{ change.status }}</span></td></tr>
+                  <tr><td><strong>{{ change.location_name || 'Google account' }}</strong></td><td>{{ change.action_type.replaceAll('_', ' ') }}</td><td>{{ change.created_at | workspaceDate:'MMM d, h:mm a ZZZZ' }}</td><td><span class="badge">{{ change.status }}</span></td></tr>
                 } @empty { <tr><td colspan="4" class="empty">Your workspace has no recorded changes yet.</td></tr> }
               </tbody>
             </table>
@@ -49,7 +50,7 @@
         @for (account of accounts(); track account.id) {
           <article class="panel account-card">
             <div class="account-heading"><div class="identity"><span><strong>{{ account.name || account.email }}</strong><small>{{ account.email }}</small></span></div><span class="badge">{{ account.status === 'active' ? 'Connected' : 'Needs attention' }}</span></div>
-            <dl class="details-grid account-details"><div><dt>Connected on</dt><dd>{{ account.connected_at | date:'MMM d, y' }}</dd></div></dl>
+            <dl class="details-grid account-details"><div><dt>Connected on</dt><dd>{{ account.connected_at | workspaceDate:'MMM d, y' }}</dd></div></dl>
             <div class="actions compact">
               @if (account.status === 'active') {
                 <button type="button" [disabled]="connecting()" (click)="importLocations(account.id)">Import locations</button>
@@ -76,7 +77,7 @@
             <div><dt>Location</dt><dd>{{ location.address_line1 }} {{ location.city }}</dd></div>
             <div><dt>Phone</dt><dd>{{ location.phone_number || '—' }}</dd></div>
             <div><dt>Website</dt><dd>{{ location.website_url || '—' }}</dd></div>
-            <div><dt>Last successful sync</dt><dd>{{ (location.last_sync_at | date:'MMM d, h:mm a') || 'Never' }}</dd></div>
+            <div><dt>Last successful sync</dt><dd>{{ (location.last_sync_at | workspaceDate:'MMM d, h:mm a ZZZZ') || 'Never' }}</dd></div>
           </dl>
         </section>
         @if (showProfileEditor) {
@@ -133,11 +134,34 @@
           <label>Status <select [(ngModel)]="historyStatus"><option value="">All statuses</option><option value="success">Success</option><option value="failed">Failed</option><option value="pending">Pending</option></select></label>
         </div>
         <div class="table-scroll" role="region" aria-label="Change history" tabindex="0">
-          <table><thead><tr><th>Timestamp</th><th>Business</th><th>Change</th><th>Previous value</th><th>New value</th><th>Status</th></tr></thead>
+          <table class="change-history-table">
+            <thead><tr><th>When</th><th>Business</th><th>Activity</th><th>What changed</th><th>Status</th></tr></thead>
             <tbody>
               @for (change of visibleChanges; track change.id) {
-                <tr><td>{{ change.created_at | date:'MMM d, h:mm a' }}</td><td><strong>{{ change.location_name || 'Google account' }}</strong></td><td>{{ change.action_type.replaceAll('_', ' ') }}</td><td><details><summary>Before</summary>{{ change.previous_value || '—' }}</details></td><td><details><summary>After</summary>{{ change.new_value || '—' }}</details></td><td><span class="badge">{{ change.status }}</span></td></tr>
-              } @empty { <tr><td colspan="6" class="empty">No recorded changes.</td></tr> }
+                <tr>
+                  <td>{{ change.created_at | workspaceDate:'MMM d, h:mm a ZZZZ' }}</td>
+                  <td><strong>{{ change.location_name || 'Google account' }}</strong></td>
+                  <td>{{ change.actionLabel }}</td>
+                  <td>
+                    @if (change.note) { <p class="history-note">{{ change.note }}</p> }
+                    @if (change.changes.length) {
+                      <dl class="history-changes">
+                        @for (field of change.changes; track field.field) {
+                          <dt>{{ field.field }}</dt>
+                          <dd class="history-values">
+                            <div><span>Before</span><div>{{ field.before }}</div></div>
+                            <div class="history-after">
+                              <span>{{ change.status === 'failed' ? 'Attempted' : change.status === 'pending' ? 'Submitted' : 'After' }}</span>
+                              <div>{{ field.after }}</div>
+                            </div>
+                          </dd>
+                        }
+                      </dl>
+                    } @else if (!change.note) { <span class="history-note">No field changes recorded.</span> }
+                  </td>
+                  <td><span class="badge" [class.flagged]="change.status === 'failed'" [class.pending]="change.status === 'pending'">{{ change.statusLabel }}</span></td>
+                </tr>
+              } @empty { <tr><td colspan="5" class="empty">No matching activity.</td></tr> }
             </tbody>
           </table>
         </div>

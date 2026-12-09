@@ -1,5 +1,7 @@
 <?php
 
+// Authorizes Business Profile access separately from sign-in and imports locations into the signed-in workspace.
+
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;
@@ -47,6 +49,7 @@ final class Accounts extends BaseController
     public function callback(): ResponseInterface
     {
         $pending = session()->get('oauth_state');
+        // Consume the connection handshake before verifying the callback and the current workspace.
         session()->remove('oauth_state');
         $state = $this->request->getGet('state');
         $code = $this->request->getGet('code');

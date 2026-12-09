@@ -1,4 +1,6 @@
 <?php
+
+// Imports reviews and publishes eligible replies only after rechecking live consent and duplicate-attempt guards.
 namespace App\Services;
 
 use App\Models\ChangeHistoryModel;
@@ -46,6 +48,7 @@ final class AutomaticReviewReplies
                 }
             }
 
+            // Restrict each batch to recent, unanswered reviews that arrived after automatic publishing consent.
             foreach ($automatic as $policy) {
                 $items = $db->table('reviews r')->select('r.id')
                     ->join('businesses b', 'b.id = r.business_id')->join('google_accounts a', 'a.id = b.google_account_id')

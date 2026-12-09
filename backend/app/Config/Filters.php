@@ -31,6 +31,7 @@ class Filters extends BaseFilters
         'invalidchars'  => InvalidChars::class,
         'secureheaders' => SecureHeaders::class,
         'cors'          => Cors::class,
+        // WorkspaceSession supplies session CSRF protection for explicitly routed API writes.
         'workspace'     => \App\Filters\WorkspaceSession::class,
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,

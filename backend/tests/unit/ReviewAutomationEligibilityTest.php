@@ -1,5 +1,7 @@
 <?php
 
+// Verifies automatic reply eligibility against independent fixtures for every star rating.
+
 namespace Tests\Unit;
 
 use App\Models\ReviewModel;

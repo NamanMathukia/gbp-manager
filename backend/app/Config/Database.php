@@ -194,10 +194,8 @@ class Database extends Config
     {
         parent::__construct();
 
-        // Ensure that we always set the database group to 'tests' if
-        // we are currently running an automated test suite, so that
-        // we don't overwrite live data on accident. If sqlite3 is not
-        // loaded (e.g. standard XAMPP), use default MySQL connection.
+        // PHPUnit selects the tests group. XAMPP without SQLite uses the configured development MySQL database.
+        // Feature fixtures roll back their writes. Run them against a migrated development database.
         if (ENVIRONMENT === 'testing') {
             if (extension_loaded('sqlite3')) {
                 $this->defaultGroup = 'tests';

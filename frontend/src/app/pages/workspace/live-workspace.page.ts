@@ -1,7 +1,9 @@
+// Coordinates shared workspace screens and connects their actions to the typed API.
 import { ProfileEditorComponent } from './profile-editor/profile-editor.component';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { WorkspaceDatePipe } from '../../pipes/workspace-date.pipe';
+import { summarizeChange } from './change-history-format';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
@@ -16,7 +18,7 @@ interface ConnectedAccount {
 }
 
 @Component({
-  imports: [DatePipe, RouterLink, FormsModule, ProfileEditorComponent],
+  imports: [WorkspaceDatePipe, RouterLink, FormsModule, ProfileEditorComponent],
   templateUrl: './live-workspace.page.html',
 })
 export class LiveWorkspacePage {
@@ -55,6 +57,7 @@ export class LiveWorkspacePage {
     const connection = this.route.snapshot.queryParamMap.get('connection');
     if (connection === 'success') this.notice.set('Google account connected. Import locations to populate your dashboard.');
     if (connection === 'failed') this.notice.set('Google connection failed or was cancelled. Try connecting again.');
+    // Cancel stale requests when users change the selected business or history filter in the URL.
     this.route.queryParamMap.pipe(
       switchMap(params => {
         this.error.set('');
@@ -191,10 +194,13 @@ export class LiveWorkspacePage {
       && (!this.reviewReplyStatus || item.reply_status === this.reviewReplyStatus));
   }
 
+  private readonly historyRows = computed(() => this.changes().map(summarizeChange));
+
   get visibleChanges() {
     const search = this.historySearch.trim().toLowerCase();
-    return this.changes().filter(item => (!this.historyStatus || item.status === this.historyStatus)
-      && [item.location_name, item.action_type, item.field_name].some(value => value?.toLowerCase().includes(search) || !search));
+    return this.historyRows().filter(item => (!this.historyStatus || item.status === this.historyStatus)
+      && (!search || [item.location_name, item.action_type, item.actionLabel, item.field_name,
+        ...item.changes.map(change => change.field)].some(value => value?.toLowerCase().includes(search))));
   }
 
   exportHistory() {

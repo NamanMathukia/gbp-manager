@@ -1,4 +1,5 @@
 // @ts-check
+// Apply Angular accessibility and style rules to templates, including inline component templates.
 const tseslint = require("typescript-eslint");
 const angular = require("angular-eslint");
 

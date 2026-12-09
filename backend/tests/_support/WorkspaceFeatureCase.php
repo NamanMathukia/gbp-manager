@@ -1,4 +1,6 @@
 <?php
+
+// Builds temporary authenticated workspace fixtures and rolls back their database writes after each test.
 namespace Tests\Support;
 
 use CodeIgniter\Database\BaseConnection;

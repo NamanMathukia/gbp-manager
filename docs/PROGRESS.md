@@ -3,12 +3,13 @@
 ## Implemented
 
 - Google sign-in, workspace isolation, account authorization, and location import.
-- Profile edits, scheduled pulls, manual sync, and Google-suggested changes.
+- Profile edits, scheduled pulls, manual sync, and Google-suggested changes. Workspace timestamps stored in UTC display in the browser’s time zone.
+- New profile and attribute edits enter Change History as pending per field. Manual and scheduled sync check Google’s consumer-facing data and edit status before marking a field successful or rejected.
 - Review import, manual replies, and workspace-specific fixed-template and AI reply policies.
 - Posts has a dedicated sidebar page and separate screens for creating and editing posts. It lists Google posts by location, supports Google edits and deletion, and composes Updates, Events and Offers with file attachments and per-location publication results.
-- Workspace settings and change history with CSV export.
+- Workspace settings and change history with readable before-and-after values for changed fields and CSV export.
 
-Live Google imports and writes still need verification after API access is granted. Scheduled jobs require an external scheduler. See the [local setup guide](HOW_TO_USE.md) and [API inventory](API_INVENTORY.md).
+Local tests use fixture Google responses. Live verification requires an authorized profile and Google API access. The local `php spark gbp:run` command starts the API and its media-only tunnel. It checks due posts every minute using timestamps stored in UTC. The Posts editor defaults to the browser time zone. It stores the selected time zone with the schedule and displays it in the Posts list. Add `--jobs` for enabled profile sync or `--no-jobs` with an external scheduler. See the [local setup guide](HOW_TO_USE.md) and [API inventory](API_INVENTORY.md).
 
 ## Repository cleanup
 
@@ -30,5 +31,5 @@ Live Google imports and writes still need verification after API access is grant
 - Categories are searched through Google's catalog. Service areas use Google Place IDs. Regular, special and category-specific hours use Google field masks and are saved independently from attributes.
 - Contact shows WhatsApp and SMS when available. The More tab uses Google attribute metadata, including groups such as Accessibility, Amenities, Children, Crowd, Parking, Payments, Service options and From the business when available for the selected profile.
 - Google has retired short-name edits. Map pin coordinates are enabled only when the API client is approved for location coordinate edits and `google.allowMapPinEdits` is set to true. Google may accept an API submission for review before it appears publicly.
-- The editor reads extended fields from Google, records attempted writes in Change History and updates the local business summary after readback. No new migration is required.
+- The editor reads extended fields from Google, records attempted writes in Change History and updates the local business summary after readback. Apply current migrations with `php spark migrate` to enable per-field confirmation.
 - Attribute discovery uses the location resource alone for eligibility and follows Google pagination. Read errors are distinguished from rejected edits.

@@ -1,5 +1,7 @@
 <?php
 
+// Verifies dashboard metrics are calculated from records owned by the current workspace.
+
 namespace Tests\Feature;
 
 use CodeIgniter\Test\CIUnitTestCase;

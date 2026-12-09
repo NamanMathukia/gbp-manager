@@ -1,5 +1,7 @@
 <?php
 
+// Persists encrypted Google credentials and the workspace owner for each authorized connection.
+
 namespace App\Models;
 
 use CodeIgniter\Model;

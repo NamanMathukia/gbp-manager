@@ -1,4 +1,6 @@
 <?php
+
+// Asserts the Google HTTP paths, masks, and media payloads using a mocked transport.
 namespace Tests\Unit;
 
 use App\Services\GoogleAuthService;
@@ -109,6 +111,20 @@ final class LiveGoogleTransportTest extends CIUnitTestCase
         self::assertSame(['couponCode' => 'SUMMER'], $body['offer']);
         self::assertSame([['mediaFormat' => 'VIDEO', 'sourceUrl' => 'https://example.test/sale.mp4']], $body['media']);
         self::assertArrayNotHasKey('callToAction', $body);
+    }
+
+    public function testAllDayEventSendsCompleteLocationTimeInterval(): void
+    {
+        $details = LocalPostContent::details([
+            'topic_type' => 'EVENT', 'event_title' => 'Open house',
+            'event_start' => '2030-06-01', 'event_end' => '2030-06-01',
+        ]);
+        self::assertSame([
+            'startDate' => ['year' => 2030, 'month' => 6, 'day' => 1],
+            'startTime' => ['hours' => 0, 'minutes' => 0],
+            'endDate' => ['year' => 2030, 'month' => 6, 'day' => 1],
+            'endTime' => ['hours' => 23, 'minutes' => 59, 'seconds' => 59],
+        ], $details['event']['schedule']);
     }
 
     public function testDraftGeneratorBlocksLowRatingsBeforeCallingAProvider(): void

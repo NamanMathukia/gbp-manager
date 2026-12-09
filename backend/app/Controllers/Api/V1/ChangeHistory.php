@@ -1,5 +1,7 @@
 <?php
 
+// Reads workspace-scoped audit records and exposes confirmation status without internal matching data.
+
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;
@@ -56,7 +58,11 @@ class ChangeHistory extends BaseController
                 $limit = 50;
             }
 
-            $logs = $builder->limit($limit)->findAll();
+            $logs = $builder->orderBy('change_history.id', 'DESC')->limit($limit)->findAll();
+            foreach ($logs as &$entry) {
+                unset($entry['google_confirmation']);
+            }
+            unset($entry);
 
             return $this->response->setJSON([
                 'success' => true,

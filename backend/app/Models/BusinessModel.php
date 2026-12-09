@@ -1,5 +1,7 @@
 <?php
 
+// Defines the persisted business summary. Google remains the source for the detailed profile.
+
 namespace App\Models;
 
 use CodeIgniter\Model;

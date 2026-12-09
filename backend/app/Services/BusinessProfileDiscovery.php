@@ -1,5 +1,7 @@
 <?php
 
+// Discovers Google accounts and locations and maps their fields to the local business summary.
+
 namespace App\Services;
 
 use RuntimeException;

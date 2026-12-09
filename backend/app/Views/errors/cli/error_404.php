@@ -1,4 +1,5 @@
 <?php
+// Print the framework error when a CLI resource or command cannot be found.
 
 use CodeIgniter\CLI\CLI;
 

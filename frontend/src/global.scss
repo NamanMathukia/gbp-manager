@@ -1,3 +1,4 @@
+/* Shared design tokens and UI patterns for the workspace pages. */
 @import "@ionic/angular/css/core.css";
 @import "@ionic/angular/css/normalize.css";
 @import "@ionic/angular/css/structure.css";
@@ -210,3 +211,16 @@ dialog .checkbox { display: flex; align-items: center; gap: 8px; }
 .profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 12px; }
 .profile-item { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .profile-item label { flex: 1 1 12rem; }
+
+.change-history-table td { vertical-align: top; }
+.change-history-table td:nth-child(4) { width: 45%; min-width: 240px; }
+.history-note { color: var(--muted); margin: 0; }
+p.history-note + .history-changes { margin-top: 12px; }
+.history-changes { display: grid; gap: 6px; margin: 0; }
+.history-changes dt { font-weight: 600; }
+.history-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }
+.history-values > div { padding: 8px; border-radius: 6px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.history-values > div > span { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
+.history-after { background: var(--table-head); }
+
+.change-history-table .badge.pending { background: #f8efdb; border-color: #d7bf87; color: #624b1b; }

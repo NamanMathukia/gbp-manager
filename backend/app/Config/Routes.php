@@ -5,6 +5,7 @@ use CodeIgniter\Router\RouteCollection;
 /**
  * @var RouteCollection $routes
  */
+// Google retrieves files by opaque attachment key. Upload and all workspace routes require a session.
 $routes->get('api/v1/post-media/(:segment)', 'Api\V1\PostMedia::show/$1');
 $routes->get('/', 'Home::index');
 
@@ -14,6 +15,7 @@ $routes->get('/', 'Home::index');
 $routes->group('api/v1', static function (RouteCollection $routes): void {
     $routes->get('health', 'Api\V1\Health::index');
 
+    // Login establishes identity. The accounts OAuth routes grant Business Profile permissions separately.
     $routes->get('auth/google', 'Api\V1\Auth::start');
     $routes->get('auth/google/callback', 'Api\V1\Auth::callback');
     $routes->get('auth/me', 'Api\V1\Auth::me', ['filter' => 'workspace']);

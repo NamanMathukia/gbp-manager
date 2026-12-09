@@ -1,5 +1,7 @@
 <?php
 
+// Checks session and CSRF protection for routes that read or change workspace state.
+
 namespace Tests\Feature;
 
 use CodeIgniter\Test\CIUnitTestCase;

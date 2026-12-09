@@ -1,5 +1,7 @@
 <?php
 
+// Lists and imports reviews, sends manual replies, and previews review drafts for the current workspace.
+
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;

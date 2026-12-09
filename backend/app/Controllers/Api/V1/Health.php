@@ -1,5 +1,7 @@
 <?php
 
+// Reports whether the API can serve requests and reach its database, without exposing credentials.
+
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;
