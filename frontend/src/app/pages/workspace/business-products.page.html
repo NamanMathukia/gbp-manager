@@ -13,6 +13,7 @@
   @if (error()) { <p class="panel content" role="alert">{{ error() }}</p> }
   @if (loading()) { <p role="status">Working with Merchant Center…</p> }
 
+  <!-- Consent, editor and catalog are mutually exclusive page states. -->
   @if (connection(); as status) {
     @if (status !== 'connected') {
       <section class="panel content">
@@ -107,6 +108,11 @@
       }
     }
   } @else if (error()) {
-    <div><button type="button" [disabled]="loading()" (click)="loadAccounts()">Try again</button></div>
+    <div class="actions">
+      <button type="button" [disabled]="loading()" (click)="loadAccounts()">Try again</button>
+      @if (error().startsWith('Google denied Merchant API access')) {
+        <button type="button" [disabled]="loading()" (click)="authorize()">Reconnect Merchant Center</button>
+      }
+    </div>
   }
 </div>

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -41,7 +41,7 @@ function localDate(daysAgo: number) {
   templateUrl: './business-performance.page.html',
   styleUrl: './business-performance.page.scss',
 })
-export class BusinessPerformancePage {
+export class BusinessPerformancePage implements OnInit {
   private readonly api = inject(ApiService);
   private readonly destroy = inject(DestroyRef);
   readonly businessId = Number(inject(ActivatedRoute).snapshot.paramMap.get('businessId'));
@@ -62,6 +62,7 @@ export class BusinessPerformancePage {
   end = localDate(1);
   readonly today = localDate(0);
 
+  // Index Google’s reported values by calendar date without filling unreported days.
   readonly daily = computed(() => {
     const dates = new Map<string, Partial<Record<Metric, number>>>();
     for (const group of this.data()?.multiDailyMetricTimeSeries ?? []) {
@@ -83,6 +84,7 @@ export class BusinessPerformancePage {
     return metric === 'overview' ? 'Calls, bookings, directions and website clicks' : metrics[metric];
   });
 
+  // Build chart buckets from the same live response for either daily detail or monthly totals.
   readonly points = computed(() => {
     const selected = this.selected();
     const buckets = new Map<string, number>();
@@ -137,6 +139,7 @@ export class BusinessPerformancePage {
     });
   }
 
+  // Keyword pagination uses the last applied dates even while the filter form is being edited.
   loadKeywords(pageToken = '') {
     if (this.loading() || this.keywordLoading()) return;
     this.keywordError.set('');

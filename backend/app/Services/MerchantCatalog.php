@@ -16,6 +16,7 @@ final class MerchantCatalog
         $this->crypto = new GoogleAuthService();
     }
 
+    // Merchant consent is independent of Google sign-in and Business Profile consent.
     public function authClient(): Client
     {
         if (!$this->crypto->isConfigured()) throw new RuntimeException('Google OAuth credentials are missing.', 503);
@@ -29,6 +30,7 @@ final class MerchantCatalog
         return $client;
     }
 
+    // The signed-in workspace owns this row, regardless of which Google user authorizes Merchant access.
     public function connection(): ?array
     {
         return db_connect()->table('merchant_connections')->where('owner_sub', $this->owner)->get()->getRowArray();
@@ -41,6 +43,7 @@ final class MerchantCatalog
         $this->store(['status' => $status]);
     }
 
+    // Google can return an authorization code even when the requested scope was omitted.
     public function complete(string $code, string $verifier): void
     {
         $token = $this->authClient()->fetchAccessTokenWithAuthCode($code, $verifier);
@@ -56,6 +59,7 @@ final class MerchantCatalog
         ]);
     }
 
+    // Upsert keeps one connection and its latest consent state per workspace.
     private function store(array $data): void
     {
         if (!db_connect()->table('merchant_connections')->upsert(['owner_sub' => $this->owner] + $data)) {
@@ -63,6 +67,7 @@ final class MerchantCatalog
         }
     }
 
+    // Reuse valid credentials, or refresh server-side before they expire during a request.
     private function token(): string
     {
         $connection = $this->connection();
@@ -71,6 +76,7 @@ final class MerchantCatalog
             return $this->crypto->decryptToken($connection['access_token']);
         }
         $token = $this->authClient()->fetchAccessTokenWithRefreshToken($this->crypto->decryptToken($connection['refresh_token']));
+        // Revoked access becomes a persistent reconnect prompt on the Products page.
         if (($token['error'] ?? '') === 'invalid_grant') {
             $this->store(['status' => 'expired', 'access_token' => null, 'refresh_token' => null, 'token_expires_at' => null]);
             throw new RuntimeException('Merchant Center access expired. Reconnect to continue.', 409);
@@ -83,6 +89,7 @@ final class MerchantCatalog
         return $token['access_token'];
     }
 
+    // Restrict bearer-token requests to the Merchant API host and translate upstream errors.
     public function request(string $path, array $query = [], string $method = 'GET', ?array $body = null): array
     {
         $options = [
@@ -90,12 +97,15 @@ final class MerchantCatalog
             'query' => $query, 'http_errors' => false, 'allow_redirects' => false, 'connect_timeout' => 5, 'timeout' => 15,
         ];
         if ($body !== null) $options['json'] = $body;
-        $response = single_service('curlrequest')->request($method, 'https://merchantapi.googleapis.com/' . $path, $options);
+        $response = service('curlrequest')->request($method, 'https://merchantapi.googleapis.com/' . $path, $options);
         $code = $response->getStatusCode();
         if ($code >= 300) {
             $error = json_decode($response->getBody(), true);
             $reasons = array_column($error['error']['details'] ?? [], 'reason');
+            $upstreamMessage = (string) ($error['error']['message'] ?? '');
             $message = match (true) {
+                $code === 401 && str_contains(strtolower($upstreamMessage), 'is not registered with the merchant account')
+                    => 'The Google Cloud project needs Merchant API developer registration before catalogs can load.',
                 in_array('SERVICE_DISABLED', $reasons, true) => 'Enable Merchant API in the Google Cloud project for this app.',
                 $code === 401 => 'Google denied Merchant API access. Check developer registration or reconnect Merchant Center.',
                 $code === 403 => 'Google denied permission for this Merchant Center account or data source.',
@@ -109,6 +119,7 @@ final class MerchantCatalog
         return json_decode($response->getBody(), true, flags: JSON_THROW_ON_ERROR);
     }
 
+    // Discovery walks Google pages lazily and stops when Google has no next token.
     public function pages(string $path, string $key): iterable
     {
         $page = '';
@@ -121,6 +132,7 @@ final class MerchantCatalog
         } while ($page !== '');
     }
 
+    // Listing access alone is insufficient. The Merchant account must have an established link to this business group.
     public function isLinked(string $account, array $business): bool
     {
         if (!preg_match('#^accounts/(\d+)$#D', $business['google_parent'] ?? '', $match)) return false;

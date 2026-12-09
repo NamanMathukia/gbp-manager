@@ -23,6 +23,7 @@ final class MerchantProducts extends BaseController
         return LiveBusinessProfile::ownedBusiness($id, session()->get('app_user')['sub']);
     }
 
+    // Start OAuth from an authenticated, CSRF-protected request for an owned location.
     public function authorize(int $id): ResponseInterface
     {
         if (!$this->business($id)) return $this->result(404, 'Business location not found.');
@@ -52,6 +53,7 @@ final class MerchantProducts extends BaseController
             || !is_string($state) || !hash_equals($pending['state'], $state)) {
             return redirect()->to($base . '/businesses');
         }
+        // Consume the verified state before exchanging the code or recording a decline.
         session()->remove('merchant_oauth');
         $page = $base . '/businesses/' . $pending['id'] . '/products';
         if (!$this->business($pending['id'])) return redirect()->to($base . '/businesses');
@@ -71,6 +73,7 @@ final class MerchantProducts extends BaseController
         return redirect()->to($page);
     }
 
+    // An initial page load returns consent and linked accounts. Selecting a catalog returns one product page.
     public function index(int $id): ResponseInterface
     {
         $business = $this->business($id);
@@ -97,6 +100,7 @@ final class MerchantProducts extends BaseController
             if (!is_string($page) || strlen($page) > 2048) throw new RuntimeException('Invalid product page.', 422);
             $products = $catalog->request('products/v1/' . $account . '/products', ['pageSize' => 50] + ($page ? ['pageToken' => $page] : []));
             $sources = [];
+            // Products can be read across sources. Google accepts these writes only through primary API sources.
             foreach ($catalog->pages('datasources/v1/' . $account . '/dataSources', 'dataSources') as $source) {
                 if (($source['input'] ?? '') === 'API' && isset($source['primaryProductDataSource'])) {
                     $sources[] = ['name' => $source['name'], 'label' => $source['displayName'] ?? $source['name']];
@@ -111,6 +115,7 @@ final class MerchantProducts extends BaseController
         }
     }
 
+    // Revalidate the workspace, account link, data source and submitted fields on every write.
     public function save(int $id): ResponseInterface
     {
         $business = $this->business($id);
@@ -140,6 +145,7 @@ final class MerchantProducts extends BaseController
                 || !in_array($availability, ['IN_STOCK', 'OUT_OF_STOCK', 'PREORDER', 'BACKORDER'], true)) {
                 throw new RuntimeException('Check language, feed label, price, currency and availability.', 422);
             }
+            // Merchant API uses integer micros. Convert the decimal string without floating-point rounding.
             [$units, $fraction] = array_pad(explode('.', $price, 2), 2, '');
             $attributes = [
                 'title' => $this->field($input, 'title', 150),
@@ -151,6 +157,7 @@ final class MerchantProducts extends BaseController
                 'availability' => $availability,
             ];
             $body = ['offerId' => $offer, 'contentLanguage' => $language, 'feedLabel' => $label, 'productAttributes' => $attributes];
+            // Use Google's URL-safe resource identifier because a SKU can contain path characters.
             $encoded = rtrim(strtr(base64_encode($language . '~' . $label . '~' . $offer), '+/', '-_'), '=');
             $prefix = 'products/v1/' . $account;
             $editing = strtoupper($this->request->getMethod()) === 'PUT';
@@ -161,6 +168,7 @@ final class MerchantProducts extends BaseController
                 $attributes['productTypes'] = array_merge($attributes['productTypes'],
                     array_slice($previous['productAttributes']['productTypes'] ?? [], 1));
                 $body['productAttributes'] = $attributes;
+                // PATCH only the fields in this editor so other catalog attributes survive the update.
                 $mask = implode(',', array_map(static fn ($key) => 'productAttributes.' . $key, array_keys($attributes)));
                 $saved = $catalog->request($prefix . '/productInputs/' . $encoded, ['dataSource' => $source, 'updateMask' => $mask], 'PATCH', $body);
             } else {
@@ -172,6 +180,7 @@ final class MerchantProducts extends BaseController
                 }
                 $saved = $catalog->request($prefix . '/productInputs:insert', ['dataSource' => $source], 'POST', $body);
             }
+            // The Google write already succeeded. Audit errors must not make the browser retry it.
             try {
                 model(ChangeHistoryModel::class)->record([
                     'business_id' => $id, 'google_account_id' => $business['google_account_id'],
@@ -204,6 +213,7 @@ final class MerchantProducts extends BaseController
         return trim($value);
     }
 
+    // Product and image URLs are submitted to Google as references. This backend does not fetch them.
     private function httpsUrl(array $input, string $key): string
     {
         $value = $this->field($input, $key, 2000);
@@ -214,6 +224,7 @@ final class MerchantProducts extends BaseController
         return $value;
     }
 
+    // Expose actionable messages while keeping raw upstream responses and credentials out of the browser.
     private function failure(Throwable $error): ResponseInterface
     {
         $status = $error->getCode();

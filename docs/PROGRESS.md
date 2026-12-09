@@ -45,3 +45,5 @@ Business Detail includes live Performance charts, daily and monthly grouping, th
 ## Merchant Center products
 
 Business Detail offers a Products catalog for merchant accounts linked to the location’s Business Profile group. Merchant permissions are requested separately. Declines persist per signed-in workspace and can be retried on reopen.
+
+- Fixture tests exercise linked catalog discovery and listing, cross-account rejection, and Merchant API add and edit requests.

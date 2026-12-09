@@ -104,3 +104,11 @@ Open **Businesses → a business location → Performance**. Enable the Business
 ## Merchant Center products
 
 Apply the merchant migration with `php spark migrate`. Enable Merchant API and complete the Google Cloud project’s Merchant API developer registration. Register `http://localhost:8090/api/v1/merchant/callback` as an authorized redirect URI on the OAuth client. Open **Businesses → a location → Products** and grant Merchant Center access. If declined, reopen Products and select **Try again**. Select a linked catalog and use a primary API data source for edits. Product and image URLs must be publicly available over HTTPS.
+
+### Maintaining Merchant Center products
+
+- `frontend/src/app/pages/workspace/business-products.page.ts` loads the saved consent state, selects the linked catalog, and submits the add or edit form. Its HTML shows permission, catalog, and edit states.
+- `backend/app/Controllers/Api/V1/MerchantProducts.php` handles the OAuth callback, checks location ownership, and validates each product submission. It records accepted writes in Change History.
+- `backend/app/Services/MerchantCatalog.php` encrypts and refreshes credentials, checks the Merchant account's established Business Profile group link, and translates Google API errors.
+- When the page reports missing developer registration, check the app's Cloud project registration first. A successful lookup with an empty catalog list instead calls for checking the connected Google user's Merchant access and the Business Profile group link.
+- `backend/tests/feature/MerchantProductsEndpointTest.php` covers consent rejection and connected catalog requests with fixtures. `frontend/src/app/pages/workspace/business-products.page.spec.ts` covers catalog selection and editing through the page. Both run without a live Merchant account.
