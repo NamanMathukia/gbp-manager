@@ -6,12 +6,12 @@ Google Business Profile Manager is an enterprise-grade web application tailored 
 - Discover, list, filter, and inspect authorized business locations.
 - View and update business profile information with field-capability awareness.
 - Execute bidirectional data synchronization with configurable schedules (defaulting to hourly) and manual triggers with full error diagnostics.
-- Monitor and reply to customer reviews, with an AI automation pipeline strictly constrained to 4- and 5-star reviews.
+- Monitor and reply to customer reviews, with template rules and automatic publication limited to 4- and 5-star reviews.
 - Compose, media-attach, schedule, and publish business posts across single or multiple locations simultaneously with per-location status tracking.
 - Maintain Change History with field-level modifications, original and submitted values, sync tasks, and verified outcomes. Confirmation updates the status and timestamp on the audit entry.
 
 ## 2. Core Stakeholder Requirements
-1. **Sidebar Navigation:** Exactly 7 main items: `Dashboard`, `Businesses`, `Reviews`, `Posts`, `Change History`, `Google Accounts`, `Settings`.
+1. **Sidebar Navigation:** Exactly 8 main items: `Dashboard`, `Businesses`, `Reviews`, `Posts`, `Notifications`, `Change History`, `Google Accounts`, `Settings`.
 2. **Sync Location:** Sync controls belong inside individual business detail pages, not in a top-level sidebar page.
 3. **Dashboard Metrics:** 5 mandatory widgets:
    - Total Businesses
@@ -20,9 +20,9 @@ Google Business Profile Manager is an enterprise-grade web application tailored 
    - Sync Issues
    - Recent Changes
 4. **Review Automation Constraints:**
-   - 4-star and 5-star: Eligible for AI automated reply generation.
+   - 4-star and 5-star: Eligible for opted-in automatic template replies.
    - 1-star, 2-star, and 3-star: Strictly prohibited from automated reply.
-   - Initial implementation must provide dry-run / hardcoded test validation before any live dispatch.
+   - New rules default to review-first. Automatic dispatch requires explicit consent and hardcoded eligibility tests.
 5. **Scheduled Posts:** Multi-location targeting, text and supported media, background/cron scheduling runner, independent status per target.
 6. **Settings:** Implemented last; no premature backend implementation.
 

@@ -6,6 +6,7 @@ namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;
 use App\Models\ChangeHistoryModel;
+use App\Services\BusinessProfileSync;
 use CodeIgniter\HTTP\ResponseInterface;
 use Throwable;
 
@@ -30,20 +31,35 @@ class ChangeHistory extends BaseController
      */
     public function index(): ResponseInterface
     {
+        return $this->list();
+    }
+
+    public function notifications(): ResponseInterface
+    {
+        return $this->list(BusinessProfileSync::NOTIFICATION);
+    }
+
+    private function list(?string $action = null): ResponseInterface
+    {
         try {
             $builder = $this->historyModel
                 ->select('change_history.*, businesses.location_name')
                 ->join('businesses', 'businesses.id = change_history.business_id', 'left')
                 ->join('google_accounts', 'google_accounts.id = change_history.google_account_id')
-                ->where('google_accounts.owner_sub', session()->get('app_user')['sub'])
-                ->orderBy('change_history.created_at', 'DESC');
+                ->where('google_accounts.owner_sub', session()->get('app_user')['sub']);
+            if ($action === BusinessProfileSync::NOTIFICATION) {
+                $before = (int) ($this->request->getGet('before_id') ?? 0);
+                if ($before > 0) $builder->where('change_history.id <', $before);
+            } else {
+                $builder->orderBy('change_history.created_at', 'DESC');
+            }
 
             $businessId = $this->request->getGet('business_id');
             if (!empty($businessId)) {
                 $builder->where('change_history.business_id', (int) $businessId);
             }
 
-            $actionType = $this->request->getGet('action_type');
+            $actionType = $action ?? $this->request->getGet('action_type');
             if (!empty($actionType)) {
                 $builder->where('change_history.action_type', $actionType);
             }

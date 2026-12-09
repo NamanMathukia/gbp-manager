@@ -14,7 +14,6 @@ final class SettingsEndpointTest extends WorkspaceFeatureCase
         $stored = $this->data($this->request('GET', 'settings'));
         self::assertTrue($stored['auto_sync_enabled']);
         self::assertSame(120, $stored['sync_interval_minutes']);
-        self::assertTrue($stored['ai_dry_run']);
         self::assertFalse($this->data($this->request('GET', 'settings', [], 'another-owner'))['auto_sync_enabled']);
     }
 }

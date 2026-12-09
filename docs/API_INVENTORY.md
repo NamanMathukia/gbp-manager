@@ -26,7 +26,7 @@ API paths below are relative to `/api/v1`. Workspace requests use the applicatio
 | POST | `/businesses/:id/reviews/import` | Import paginated reviews and replies from Google |
 | GET | `/reviews` | List workspace reviews, optionally filtered by location, rating or reply status |
 | POST | `/reviews/:id/reply` | Publish a manually submitted reply |
-| POST | `/reviews/automate-test` | Preview a draft for an owned review rated 4 or 5 stars |
+| PUT | `/reviews/:id/photo` | Save user-confirmed photo presence as `true`, `false`, or `null` for unknown |
 | GET | `/businesses/:id/posts` | Fetch a page of live posts from Google. Pass `page_token` to continue |
 | GET | `/businesses/:id/posts/:postId` | Fetch the current Google post for the editor |
 | PUT | `/businesses/:id/posts/:postId` | Edit a Google post. Supply the content and `fields` to update |
@@ -38,9 +38,12 @@ API paths below are relative to `/api/v1`. Workspace requests use the applicatio
 | POST | `/posts` | Save a multi-location draft, or schedule it with `scheduled_local_time` and `schedule_timezone` or an ISO 8601 `scheduled_at` |
 | DELETE | `/posts/:id` | Cancel an unpublished draft or scheduled post |
 | POST | `/posts/:id/publish-now` | Publish an unpublished post to its Google locations |
+| GET | `/businesses/:id/photos` | List Google gallery photos. Pass `source=business` or `source=customers`, then `page_token` for the next page. |
+| POST | `/businesses/:id/photos` | Submit a Business Profile photo. Send multipart `file` and an optional `category` such as `PRODUCT` or `ADDITIONAL`. |
+| GET | `/notifications` | List profile changes detected during successful Google pulls. Use `limit` and `before_id` to page through history. |
 | GET | `/change-history` | Read workspace audit records |
-| GET | `/review-policies` | List workspace reply policies for 4 and 5 stars |
-| PUT | `/review-policies/:rating` | Save one reply policy and record automatic delivery consent |
+| GET | `/review-rules` | List the workspace’s review reply rules and their revision |
+| PUT | `/review-rules` | Replace the workspace’s rule list after validating overlap and consent. Send the latest `revision` to guard against concurrent edits. |
 | GET, PUT | `/settings` | Read or save the workspace's scheduled synchronization preferences |
 
 The **Live workspace session and import** and **Live workflows** folders contain the current Postman requests. The OAuth callback routes are browser-driven. Local PHPUnit tests cover session protection, workspace isolation, database behavior and Google request construction with mocked responses. Live operations still need end-to-end checks using an approved Google Cloud project and an authorized location.

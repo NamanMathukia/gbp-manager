@@ -7,14 +7,15 @@ GBP Manager uses an Angular and Ionic frontend on port 8100, a CodeIgniter API o
 | Area | Entry points and responsibilities |
 | --- | --- |
 | Navigation and layout | `frontend/src/app/app.routes.ts` controls route access and lazy loading. `app.component.ts`, its template and styles, and `frontend/src/global.scss` define the shell and shared UI. |
-| Workspace pages | `frontend/src/app/pages/workspace/` contains Dashboard, Businesses, Reviews, Posts, Change History, Google Accounts, and Settings. The detailed profile editor and Posts screens have their own components. |
+| Workspace pages | `frontend/src/app/pages/workspace/` contains Dashboard, Businesses, Reviews, Posts, Notifications, Change History, Google Accounts, and Settings. The detailed profile editor and Posts screens have their own components. |
 | HTTP and session | `frontend/src/app/services/` contains typed requests and client session state. `backend/app/Config/Routes.php` and `backend/app/Filters/WorkspaceSession.php` enforce API routing, authentication and CSRF. |
 | Google sign-in and connection | `Auth.php` verifies the user and creates an app session. `Accounts.php` and `GoogleAuthService.php` authorize Business Profile access separately. The app uses the verified Google subject for workspace ownership. |
 | Business fields and confirmation | `ProfileEditor.php` and `Businesses.php` receive changes. `ProfileFields.php` and `ProfileAttributes.php` validate editable data. `LiveBusinessProfile.php` calls Google. `ProfileEditConfirmation.php` checks the public profile and records each outcome. |
+| Notifications | `BusinessProfileSync.php` compares each pull against the last profile snapshot under a database lock. The Notifications page displays the resulting Google-change entries and links to editor tabs. |
 | History | `ChangeHistoryModel.php` records the original and submitted values. `change-history-format.ts` presents field differences to the user. The CSV export uses the audit values. |
 | Posts and attachments | `Posts.php` stores drafts and manages Google posts. `PostSchedule.php` resolves the selected time zone. `PostPublication.php` claims a due post and tracks its destinations. `PostMediaStorage.php` resolves keys for the active media host. |
 | Local runner and jobs | `RunLocalBackend.php` starts the API and a Quick Tunnel that reaches only the media router in `backend/dev/`. Spark commands handle scheduled sync, due posts, and opted-in automatic review replies. |
-| Reviews | `ReviewImport.php` imports customer reviews and replies. `ReviewReplyPolicy.php` applies per-rating settings. `ReviewDraft.php` drafts through Ollama, and `AutomaticReviewReplies.php` enforces consent and duplicate-attempt rules. |
+| Reviews | `ReviewImport.php` imports customer reviews and replies. `ReviewReplyRules.php` validates rating, text, and photo conditions. `AutomaticReviewReplies.php` enforces consent and duplicate-attempt rules. |
 | Data schema | `backend/app/Database/Migrations/` is the schema history. Add a migration when changing an already-deployed table. Models declare the fields each workflow persists. |
 
 ## Troubleshooting

@@ -16,12 +16,14 @@ const fields: Record<string, string> = {
 };
 
 const actions: Record<string, string> = {
+  photo_uploaded: 'Business photo submitted',
+  google_profile_changed: 'Google profile change detected',
   profile_updated: 'Business profile edited', profile_attributes_updated: 'Business attributes edited',
   profile_synced: 'Business profile synced', scheduled_sync: 'Scheduled profile sync',
   google_location_import: 'Business imported', account_connected: 'Google account connected',
   account_reconnected: 'Google account reconnected', account_disconnected: 'Google account disconnected',
   reviews_imported: 'Reviews imported', review_replied: 'Review reply sent',
-  review_automatic_ai: 'AI review reply sent', review_automatic_template: 'Review reply sent from template',
+  review_automatic_template: 'Review reply sent from template',
   post_draft: 'Post draft saved', post_scheduled: 'Post scheduled', post_cancelled: 'Post draft cancelled',
   post_dispatched: 'Post publication', post_updated: 'Google post edited', post_deleted: 'Google post deleted',
 };
@@ -104,7 +106,8 @@ function display(value: unknown, key: string): string {
   if (key === 'primaryCategory' || key === 'additionalCategories') {
     if (Array.isArray(value)) return value.map(item => display(item, 'primaryCategory')).filter(Boolean).sort().join(', ');
     const category = object(value);
-    return typeof value === 'string' ? humanize(value) : String(category?.['displayName'] ?? humanize(String(category?.['name'] ?? '')));
+    return typeof value === 'string' ? (/^(?:categories\/)?gcid:/.test(value) ? humanize(value) : value)
+      : String(category?.['displayName'] ?? humanize(String(category?.['name'] ?? '')));
   }
   if (key === 'media' && Array.isArray(value)) {
     return value.map(item => display(object(item)?.['mediaFormat'] ?? 'Attachment', 'status')).sort().join(', ');
@@ -166,7 +169,7 @@ export function summarizeChange(item: ChangeHistoryItem) {
   const before = readValue(item.previous_value);
   const after = readValue(item.new_value);
   const profile = item.field_name === 'profile' || item.field_name === 'attributes' || item.entity_type === 'post'
-    || item.action_type === 'profile_updated' || item.action_type === 'profile_attributes_updated';
+    || item.action_type === 'google_profile_changed' || item.action_type === 'profile_updated' || item.action_type === 'profile_attributes_updated';
   let changes: FieldChange[];
   if (profile && (object(before) || object(after))) {
     changes = collect(object(before), object(after), '');

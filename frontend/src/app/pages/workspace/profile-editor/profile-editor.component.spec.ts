@@ -38,4 +38,24 @@ describe('ProfileEditorComponent', () => {
     expect(editor.visibleAttributes.map(row => row.id)).toEqual(['url_whatsapp']);
     http.verify();
   });
+
+  it('opens a linked Contact tab and loads its editable attributes', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProfileEditorComponent], providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ProfileEditorComponent);
+    fixture.componentRef.setInput('businessId', 7);
+    fixture.componentRef.setInput('initialTab', 'Contact');
+    fixture.detectChanges();
+
+    const http = TestBed.inject(HttpTestingController);
+    const endpoint = environment.apiBaseUrl + '/businesses/7/';
+    http.expectOne(endpoint + 'profile-editor').flush({
+      success: true, data: { mapPinEditable: false, location: { title: 'Example business' } },
+    });
+    http.expectOne(endpoint + 'profile-attributes').flush({ success: true, data: [] });
+    expect(fixture.componentInstance.activeTab).toBe('Contact');
+    http.verify();
+  });
 });

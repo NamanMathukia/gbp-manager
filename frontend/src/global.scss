@@ -224,3 +224,9 @@ p.history-note + .history-changes { margin-top: 12px; }
 .history-after { background: var(--table-head); }
 
 .change-history-table .badge.pending { background: #f8efdb; border-color: #d7bf87; color: #624b1b; }
+
+/* Breadcrumbs keep nested workspace screens connected to their parent pages. */
+.workspace-breadcrumb ol { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.workspace-breadcrumb li { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.workspace-breadcrumb li + li::before { content: ''; display: inline-block; width: 5px; height: 5px; border: solid var(--muted); border-width: 1px 1px 0 0; transform: rotate(45deg); }
+.workspace-breadcrumb [aria-current="page"] { color: var(--muted); }

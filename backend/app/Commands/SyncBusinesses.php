@@ -6,7 +6,7 @@ namespace App\Commands;
 use App\Models\ChangeHistoryModel;
 use App\Services\BusinessProfileImportFailure;
 use App\Services\LiveBusinessProfile;
-use App\Services\ProfileEditConfirmation;
+use App\Services\BusinessProfileSync;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 use Throwable;
@@ -33,32 +33,23 @@ final class SyncBusinesses extends BaseCommand
                 ->where('p.auto_sync_enabled', 1)->where('a.status', 'active')
                 ->where('TIMESTAMPADD(MINUTE, p.sync_interval_minutes, COALESCE(b.updated_at, b.created_at)) <= UTC_TIMESTAMP()', null, false)
                 ->orderBy('b.updated_at')->limit(50)->get()->getResultArray();
-            $confirmation = new ProfileEditConfirmation();
+            $sync = new BusinessProfileSync();
             foreach ($businesses as $business) {
-                $now = gmdate('Y-m-d H:i:s');
-                $profile = [];
-                $message = null;
                 try {
                     $google = LiveBusinessProfile::forBusiness($business, $business['owner_sub']);
-                    $profile = $google->location($business);
+                    $sync->pull($google, $business, 'scheduled_sync');
                 } catch (Throwable $error) {
                     $message = $error instanceof BusinessProfileImportFailure ? $error->getMessage() : 'Scheduled synchronization failed.';
                     $failed++;
-                }
-                $db->transException(true)->transStart();
-                $db->table('businesses')->where('id', $business['id'])->update($profile + [
-                    'sync_status' => $message ? 'error' : 'synced', 'last_sync_at' => $message ? $business['last_sync_at'] : $now,
-                    'sync_error' => $message, 'updated_at' => $now,
-                ]);
-                $saved = model(ChangeHistoryModel::class)->record([
-                    'business_id' => $business['id'], 'google_account_id' => $business['google_account_id'],
-                    'action_type' => 'scheduled_sync', 'entity_type' => 'business', 'entity_id' => (string) $business['id'],
-                    'field_name' => 'profile', 'previous_value' => json_encode(array_intersect_key($business, $profile)),
-                    'new_value' => json_encode($profile), 'status' => $message ? 'failed' : 'success', 'error_details' => $message,
-                ]);
-                if (!$saved || !$db->transComplete()) {
-                    $db->transRollback();
-                    throw new \RuntimeException('Could not save synchronization results.');
+                    $db->table('businesses')->where('id', $business['id'])
+                        ->update(['sync_status' => 'error', 'sync_error' => $message, 'updated_at' => gmdate('Y-m-d H:i:s')]);
+                    if (!model(ChangeHistoryModel::class)->record([
+                        'business_id' => $business['id'], 'google_account_id' => $business['google_account_id'],
+                        'action_type' => 'scheduled_sync', 'entity_type' => 'business', 'entity_id' => (string) $business['id'],
+                        'field_name' => 'profile', 'status' => 'failed', 'error_details' => $message,
+                    ])) {
+                        CLI::error('Could not record a failed sync for business ' . $business['id'] . '.');
+                    }
                 }
             }
             CLI::write(sprintf('Checked %d locations. %d failed.', count($businesses), $failed));

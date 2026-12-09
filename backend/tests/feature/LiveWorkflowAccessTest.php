@@ -18,8 +18,7 @@ final class LiveWorkflowAccessTest extends CIUnitTestCase
         self::assertSame([], json_decode($posts->getJSON(), true)['data']);
         $settings = $this->withSession($session)->get('api/v1/settings');
         $settings->assertStatus(200);
-        self::assertSame(['ai_dry_run' => true, 'ai_allowed_ratings' => [4, 5],
-            'auto_sync_enabled' => false, 'sync_interval_minutes' => 60], json_decode($settings->getJSON(), true)['data']);
+        self::assertSame(['auto_sync_enabled' => false, 'sync_interval_minutes' => 60], json_decode($settings->getJSON(), true)['data']);
     }
 
     public function testWorkspaceCannotImportOrPublishForUnknownResources(): void
@@ -28,15 +27,6 @@ final class LiveWorkflowAccessTest extends CIUnitTestCase
             $this->withSession($this->identity())->withHeaders(['X-CSRF-Token' => 'local-test-csrf'])
                 ->post('api/v1/' . $path)->assertStatus(404);
         }
-    }
-
-    public function testWorkspaceCannotEnableLiveAiRepliesOrLowRatings(): void
-    {
-        $this->withSession($this->identity())->withHeaders(['X-CSRF-Token' => 'local-test-csrf'])
-            ->withBodyFormat('json')->put('api/v1/settings', [
-                'auto_sync_enabled' => false, 'sync_interval_minutes' => 60,
-                'ai_dry_run' => false, 'ai_allowed_ratings' => [1, 2, 3],
-            ])->assertStatus(422);
     }
 
     private function identity(): array

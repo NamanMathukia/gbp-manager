@@ -1,0 +1,66 @@
+<!-- Use the rule form on a separate page for both creation and editing. -->
+<section class="page">
+  <nav aria-label="Breadcrumb" class="workspace-breadcrumb">
+    <ol>
+      <li><a class="text-link" routerLink="/reviews">Reviews</a></li>
+      <li><a class="text-link" routerLink="/reviews/rules">Reply rules</a></li>
+      <li aria-current="page">{{ editorTitle }}</li>
+    </ol>
+  </nav>
+  @if (error()) { <p class="notice" role="alert">{{ error() }}</p> }
+  @if (ready()) {
+    <section class="panel">
+      <form class="workflow-form" (ngSubmit)="requestSave()">
+        <fieldset class="rule-card" [disabled]="busy()">
+          <legend>Rule conditions</legend>
+          <label>Rule name
+            <input name="ruleName" maxlength="80" required [(ngModel)]="rule.name">
+          </label>
+          <div class="rule-ratings" role="group" aria-label="Star ratings">
+            @for (star of stars; track star) {
+              <button type="button" [class.primary]="rule.ratings.includes(star)" [attr.aria-pressed]="rule.ratings.includes(star)"
+                (click)="setRating(rule, star)">{{ star }} {{ star === 1 ? 'star' : 'stars' }}</button>
+            }
+          </div>
+          <div class="rule-conditions">
+            <label>Review text
+              <select [name]="rule.id + '-text'" [(ngModel)]="rule.text">
+                <option value="any">Any</option><option value="with">With text</option><option value="without">Without text</option>
+              </select>
+            </label>
+            <label>Review photo
+              <select [name]="rule.id + '-photo'" [(ngModel)]="rule.photo">
+                <option value="any">Any, including unknown</option><option value="with">With photo</option><option value="without">Without photo</option>
+              </select>
+            </label>
+          </div>
+          <label>Reply method
+            <select [name]="rule.id + '-action'" [(ngModel)]="rule.action">
+              <option value="manual">Write reply manually</option>
+              <option value="template">Use a template and review before sending</option>
+              @if (automaticAvailable() || rule.action === 'automatic') {
+                <option value="automatic" [disabled]="!automaticAvailable() || rule.ratings.length === 0 || rule.ratings.includes(1) || rule.ratings.includes(2) || rule.ratings.includes(3)">Send template automatically</option>
+              }
+            </select>
+          </label>
+          @if (rule.action !== 'manual') {
+            <label>Reply template<textarea [name]="rule.id + '-template'" rows="3" maxlength="4096" required [(ngModel)]="rule.template"></textarea></label>
+          }
+          @if (rule.action === 'automatic') {
+            <label class="choice"><input type="checkbox" [name]="rule.id + '-consent'" [(ngModel)]="rule.automatic_consent">
+              Authorize new matching reviews to receive this reply on Google.
+            </label>
+          }
+          @if (conflict(rule); as other) {
+            <p class="notice" role="alert">Overlaps with {{ other.name || 'another rule' }}. Make one of the conditions different.</p>
+          }
+        </fieldset>
+        <div class="actions">
+          <button class="primary" type="submit" [disabled]="busy() || !canSave">Save rule</button>
+          <a class="button" routerLink="/reviews/rules">Cancel</a>
+        </div>
+      </form>
+    </section>
+  }
+</section>
+<app-rule-confirmation #confirmation (confirmed)="save()" />

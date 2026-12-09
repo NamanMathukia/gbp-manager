@@ -1,31 +1,27 @@
 <?php
 
-// Lists and imports reviews, sends manual replies, and previews review drafts for the current workspace.
+// Lists and imports reviews, sends manual replies, and evaluates template rules for the current workspace.
 
 namespace App\Controllers\Api\V1;
 
 use App\Controllers\BaseController;
-use App\Models\BusinessModel;
 use App\Models\ReviewModel;
 use App\Models\ChangeHistoryModel;
 use CodeIgniter\HTTP\ResponseInterface;
 use Throwable;
 use App\Services\LiveBusinessProfile;
-use App\Services\ReviewDraft;
-use App\Services\ReviewReplyPolicy;
+use App\Services\ReviewReplyRules;
 use App\Services\ReviewImport;
 use App\Services\BusinessProfileImportFailure;
 
 class Reviews extends BaseController
 {
     private ReviewModel $reviewModel;
-    private BusinessModel $businessModel;
     private ChangeHistoryModel $historyModel;
 
     public function __construct()
     {
         $this->reviewModel   = new ReviewModel();
-        $this->businessModel = new BusinessModel();
         $this->historyModel  = new ChangeHistoryModel();
     }
 
@@ -44,7 +40,10 @@ class Reviews extends BaseController
     {
         try {
             $builder = $this->reviewModel
-                ->select('reviews.*, businesses.location_name, businesses.google_account_id')
+                ->select('reviews.id, reviews.business_id, reviews.google_review_id, reviews.reviewer_name, reviews.reviewer_photo_url,
+                    reviews.star_rating, reviews.comment, reviews.review_created_at, reviews.reply_comment,
+                    reviews.reply_updated_at, reviews.reply_status, reviews.photo_present, reviews.auto_reply_attempted_at,
+                    businesses.location_name, businesses.google_account_id')
                 ->join('businesses', 'businesses.id = reviews.business_id', 'left')
                 ->join('google_accounts', 'google_accounts.id = businesses.google_account_id')
                 ->where('google_accounts.owner_sub', session()->get('app_user')['sub'])
@@ -68,15 +67,14 @@ class Reviews extends BaseController
 
             $reviews = $builder->findAll();
 
-            // Enrich reviews with AI eligibility flag from model
-            $policies = new ReviewReplyPolicy();
-            $owner = session()->get('app_user')['sub'];
-            $modes = [];
-            foreach ($reviews as &$r) {
-                $rating = (int) $r['star_rating'];
-                $r['ai_eligible'] = ReviewModel::isEligibleForAiAutomation($rating);
-                $r['reply_mode'] = $modes[$rating] ??= $policies->forRating($owner, $rating)['mode'];
+            $rules = (new ReviewReplyRules())->all(session()->get('app_user')['sub']);
+            foreach ($reviews as &$review) {
+                $rule = ReviewReplyRules::match($rules, $review);
+                $review['suggested_reply'] = $rule['template'] ?? null;
+                $review['matched_rule'] = $rule['name'] ?? null;
+                $review['photo_present'] = $review['photo_present'] === null ? null : (bool) $review['photo_present'];
             }
+            unset($review);
 
             return $this->response->setJSON([
                 'success' => true,
@@ -138,7 +136,7 @@ class Reviews extends BaseController
                 || !$db->transComplete()) {
                 throw new \RuntimeException('Could not save the review reply.');
             }
-            return $this->result(200, 'Reply published to Google.', array_replace($review, $data));
+            return $this->result(200, 'Reply published to Google.', $data);
         } catch (Throwable $error) {
             if ($startedTransaction) {
                 $db->transRollback();
@@ -152,30 +150,26 @@ class Reviews extends BaseController
         }
     }
 
-    public function automateTest(): ResponseInterface
+    public function photo(int $id): ResponseInterface
     {
-        $input = $this->request->getJSON(true) ?? [];
-        $id = filter_var($input['review_id'] ?? 0, FILTER_VALIDATE_INT);
-        $review = $id ? $this->reviewModel->find($id) : null;
-        if (!$review || !LiveBusinessProfile::ownedBusiness((int) $review['business_id'], session()->get('app_user')['sub'])) {
+        $review = $this->reviewModel->find($id);
+        $owner = session()->get('app_user')['sub'];
+        if (!$review || !LiveBusinessProfile::ownedBusiness((int) $review['business_id'], $owner)) {
             return $this->result(404, 'Review not found.');
         }
-        if (!ReviewModel::isEligibleForAiAutomation((int) $review['star_rating'])) {
-            return $this->result(422, 'Automated drafts are only available for 4- and 5-star reviews.');
+        $input = $this->request->getJSON(true);
+        if (!is_array($input) || !array_key_exists('photo_present', $input)
+            || !in_array($input['photo_present'], [true, false, null], true)) {
+            return $this->result(422, 'Choose With photo, Without photo, or Unknown.');
         }
-        try {
-            $policy = (new ReviewReplyPolicy())->forRating(session()->get('app_user')['sub'], (int) $review['star_rating']);
-            if ($policy['mode'] === 'manual') {
-                return $this->result(409, 'This rating uses manual replies.');
-            }
-            $draft = $policy['mode'] === 'template' ? $policy['template']
-                : (new ReviewDraft())->generate((int) $review['star_rating'], $review['comment'] ?? '');
-            return $this->result(200, 'Dry-run draft generated. Review and submit it manually.', [
-                'dry_run' => true, 'draft' => $draft,
-            ]);
-        } catch (Throwable) {
-            return $this->result(502, 'Could not generate a draft. You can still write a reply manually.');
+        $photo = $input['photo_present'];
+        if (!$this->reviewModel->update($id, ['photo_present' => $photo])) {
+            return $this->result(500, 'Could not save the review photo status.');
         }
+        $rule = ReviewReplyRules::match((new ReviewReplyRules())->all($owner), array_replace($review, ['photo_present' => $photo]));
+        return $this->result(200, 'Review photo status saved.', [
+            'photo_present' => $photo, 'suggested_reply' => $rule['template'] ?? null, 'matched_rule' => $rule['name'] ?? null,
+        ]);
     }
 
     private function audit(array $business, string $action, string $id, ?string $previous, ?string $current, ?string $error = null): bool

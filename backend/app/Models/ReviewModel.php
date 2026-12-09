@@ -25,9 +25,7 @@ class ReviewModel extends Model
         'reply_comment',
         'reply_updated_at',
         'reply_status',
-        'ai_eligible',
-        'ai_reply_generated',
-        'ai_replied_at',
+        'photo_present',
     ];
 
     protected bool $allowEmptyInserts = false;
@@ -53,13 +51,13 @@ class ReviewModel extends Model
 
     /**
      * Mandatory Architectural Rule:
-     * AI automated replies are strictly allowed ONLY for 4-star and 5-star reviews.
+     * Automatic replies are strictly allowed ONLY for 4-star and 5-star reviews.
      * Reviews rated 1, 2, or 3 stars must NEVER be automatically replied to under any condition.
      *
      * @param int $starRating
      * @return bool
      */
-    public static function isEligibleForAiAutomation(int $starRating): bool
+    public static function canAutomaticallyReply(int $starRating): bool
     {
         return $starRating === 4 || $starRating === 5;
     }

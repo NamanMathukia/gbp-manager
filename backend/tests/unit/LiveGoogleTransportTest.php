@@ -6,7 +6,6 @@ namespace Tests\Unit;
 use App\Services\GoogleAuthService;
 use App\Services\LiveBusinessProfile;
 use App\Services\LocalPostContent;
-use App\Services\ReviewDraft;
 use CodeIgniter\HTTP\CURLRequest;
 use CodeIgniter\Test\CIUnitTestCase;
 
@@ -127,18 +126,6 @@ final class LiveGoogleTransportTest extends CIUnitTestCase
         ], $details['event']['schedule']);
     }
 
-    public function testDraftGeneratorBlocksLowRatingsBeforeCallingAProvider(): void
-    {
-        foreach ([1, 2, 3] as $rating) {
-            try {
-                (new ReviewDraft())->generate($rating);
-                self::fail('Draft was generated for a low review rating.');
-            } catch (\InvalidArgumentException $error) {
-                self::assertStringContainsString('4- and 5-star', $error->getMessage());
-            }
-        }
-    }
-
     public function testAttributeMetadataUsesLocationWithoutIncompatibleParameters(): void
     {
         $http = $this->createMock(CURLRequest::class);
@@ -157,6 +144,53 @@ final class LiveGoogleTransportTest extends CIUnitTestCase
         self::assertSame(['parent' => 'locations/123', 'pageSize' => 100], $calls[1][2]);
         self::assertSame($calls[1][2] + ['pageToken' => 'second'], $calls[2][2]);
         self::assertTrue($rows[0]['value']);
+    }
+
+    public function testProfilePhotoPagesPreserveTheCustomerCursorAndFilterVideos(): void
+    {
+        $http = $this->createMock(CURLRequest::class);
+        $http->expects(self::once())->method('request')->with(
+            'GET', 'https://mybusiness.googleapis.com/v4/accounts/456/locations/123/media/customers',
+            self::callback(static fn ($options) => $options['query'] === ['pageSize' => 40, 'pageToken' => 'next']),
+        )->willReturn(single_service('response')->setJSON([
+            'mediaItems' => [
+                ['name' => 'photo-1', 'mediaFormat' => 'PHOTO', 'googleUrl' => 'https://example.test/photo.jpg',
+                    'attribution' => ['profileName' => 'Example customer']],
+                ['name' => 'video-1', 'mediaFormat' => 'VIDEO'],
+            ], 'nextPageToken' => 'another',
+        ]));
+        $page = $this->client($http)->profilePhotos($this->business(), true, 'next');
+        self::assertSame('another', $page['next_page_token']);
+        self::assertCount(1, $page['photos']);
+        self::assertSame('Example customer', $page['photos'][0]['contributor']);
+    }
+
+    public function testProfilePhotoUploadUsesGoogleByteUploadAndTheSameDataReference(): void
+    {
+        $http = $this->createMock(CURLRequest::class);
+        $calls = [];
+        $http->expects(self::exactly(3))->method('request')->willReturnCallback(
+            static function ($method, $url, $options) use (&$calls) {
+                $calls[] = [$method, $url, $options];
+                $response = single_service('response');
+                return match (count($calls)) {
+                    1 => $response->setJSON(['resourceName' => 'opaque/upload+reference']),
+                    2 => $response->setBody(''),
+                    3 => $response->setJSON(['name' => 'photo-123', 'mediaFormat' => 'PHOTO']),
+                };
+            }
+        );
+        $photo = $this->client($http)->uploadProfilePhoto($this->business(), 'fixture-bytes', 'image/png', 'PRODUCT');
+        self::assertSame('photo-123', $photo['id']);
+        self::assertSame('https://mybusiness.googleapis.com/v4/accounts/456/locations/123/media:startUpload', $calls[0][1]);
+        self::assertSame('https://mybusiness.googleapis.com/upload/v1/media/opaque/upload%2Breference', $calls[1][1]);
+        self::assertSame(['upload_type' => 'media'], $calls[1][2]['query']);
+        self::assertSame('fixture-bytes', $calls[1][2]['body']);
+        self::assertSame('image/png', $calls[1][2]['headers']['Content-Type']);
+        self::assertSame([
+            'mediaFormat' => 'PHOTO', 'locationAssociation' => ['category' => 'PRODUCT'],
+            'dataRef' => ['resourceName' => 'opaque/upload+reference'],
+        ], $calls[2][2]['json']);
     }
 
     private function client(CURLRequest $http): LiveBusinessProfile

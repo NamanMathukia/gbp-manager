@@ -30,4 +30,12 @@ final class BusinessesEndpointTest extends WorkspaceFeatureCase
         self::assertNull($status['last_sync_at']);
         self::assertNotEmpty($status['sync_error']);
     }
+
+    public function testPhotosRequireAnOwnedLocationAndAnActualUpload(): void
+    {
+        $path = 'businesses/' . $this->businessId . '/photos';
+        $this->request('GET', $path, [], 'another-owner')->assertStatus(404);
+        $this->request('POST', $path, [], 'another-owner')->assertStatus(404);
+        $this->request('POST', $path)->assertStatus(422);
+    }
 }

@@ -31,6 +31,8 @@ $routes->group('api/v1', static function (RouteCollection $routes): void {
 
     // Businesses & In-Page Synchronization
     $routes->get('businesses', 'Api\V1\Businesses::index', ['filter' => 'workspace']);
+    $routes->get('businesses/(:num)/photos', 'Api\V1\BusinessPhotos::index/$1', ['filter' => 'workspace']);
+    $routes->post('businesses/(:num)/photos', 'Api\V1\BusinessPhotos::upload/$1', ['filter' => 'workspace']);
     $routes->get('businesses/(:num)/profile-editor', 'Api\V1\ProfileEditor::show/$1', ['filter' => 'workspace']);
     $routes->put('businesses/(:num)/profile-editor', 'Api\V1\ProfileEditor::save/$1', ['filter' => 'workspace']);
     $routes->get('businesses/(:num)/profile-categories', 'Api\V1\ProfileEditor::categories/$1', ['filter' => 'workspace']);
@@ -47,10 +49,10 @@ $routes->group('api/v1', static function (RouteCollection $routes): void {
 
 
     $routes->post('businesses/(:num)/reviews/import', 'Api\V1\Reviews::import/$1', ['filter' => 'workspace']);
-    // Reviews & Filtered AI Automation Engine
+    // Reviews and reply rules
     $routes->get('reviews', 'Api\V1\Reviews::index', ['filter' => 'workspace']);
     $routes->post('reviews/(:num)/reply', 'Api\V1\Reviews::reply/$1', ['filter' => 'workspace']);
-    $routes->post('reviews/automate-test', 'Api\V1\Reviews::automateTest', ['filter' => 'workspace']);
+    $routes->put('reviews/(:num)/photo', 'Api\V1\Reviews::photo/$1', ['filter' => 'workspace']);
 
     $routes->post('post-media', 'Api\V1\PostMedia::upload', ['filter' => 'workspace']);
     $routes->get('businesses/(:num)/posts', 'Api\V1\Posts::googleIndex/$1', ['filter' => 'workspace']);
@@ -66,11 +68,12 @@ $routes->group('api/v1', static function (RouteCollection $routes): void {
     $routes->post('posts/(:num)/publish-now', 'Api\V1\Posts::publishNow/$1', ['filter' => 'workspace']);
 
     // Change History & Audit Trail
+    $routes->get('notifications', 'Api\V1\ChangeHistory::notifications', ['filter' => 'workspace']);
     $routes->get('change-history', 'Api\V1\ChangeHistory::index', ['filter' => 'workspace']);
 
     // Application Settings
-    $routes->get('review-policies', 'Api\V1\ReviewPolicies::index', ['filter' => 'workspace']);
-    $routes->put('review-policies/(:num)', 'Api\V1\ReviewPolicies::update/$1', ['filter' => 'workspace']);
+    $routes->get('review-rules', 'Api\V1\ReviewRules::index', ['filter' => 'workspace']);
+    $routes->put('review-rules', 'Api\V1\ReviewRules::save', ['filter' => 'workspace']);
     $routes->get('settings', 'Api\V1\Settings::index', ['filter' => 'workspace']);
     $routes->put('settings', 'Api\V1\Settings::update', ['filter' => 'workspace']);
 

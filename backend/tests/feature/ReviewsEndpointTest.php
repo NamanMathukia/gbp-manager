@@ -7,7 +7,7 @@ use Tests\Support\WorkspaceFeatureCase;
 
 final class ReviewsEndpointTest extends WorkspaceFeatureCase
 {
-    public function testLowRatingDraftIsRejectedEvenWhenCallerLiesAboutRating(): void
+    public function testPhotoEvidenceUsesOneMatchingTemplateWithoutAutomaticPublishing(): void
     {
         $reviews = [];
         foreach ([1, 2, 3, 4, 5] as $rating) {
@@ -21,13 +21,18 @@ final class ReviewsEndpointTest extends WorkspaceFeatureCase
         $rows = $this->data($this->request('GET', 'reviews'));
         self::assertCount(5, $rows);
         self::assertSame([], $this->data($this->request('GET', 'reviews', [], 'another-owner')));
-        foreach ([1, 2, 3] as $rating) {
-            $this->request('POST', 'reviews/automate-test', ['review_id' => $reviews[$rating], 'star_rating' => 5])
-                ->assertStatus(422);
-        }
-        foreach ([4, 5] as $rating) {
-            self::assertTrue(array_values(array_filter($rows, static fn ($row) => (int) $row['id'] === $reviews[$rating]))[0]['ai_eligible']);
-        }
+        $this->data($this->request('PUT', 'review-rules', ['rules' => [[
+            'id' => 'photo-only', 'name' => 'Photo without text', 'ratings' => [3, 4, 5],
+            'text' => 'without', 'photo' => 'with', 'action' => 'template', 'template' => 'Thanks for sharing your photo.',
+        ]]]));
+        $path = 'reviews/' . $reviews[3] . '/photo';
+        $this->request('PUT', $path, ['photo_present' => true], 'another-owner')->assertStatus(404);
+        $unknown = $this->data($this->request('PUT', $path, ['photo_present' => null]));
+        self::assertNull($unknown['suggested_reply']);
+        $known = $this->data($this->request('PUT', $path, ['photo_present' => true]));
+        self::assertSame('Thanks for sharing your photo.', $known['suggested_reply']);
+        $stored = $this->fixtureDb->table('reviews')->where('id', $reviews[3])->get()->getRowArray();
+        self::assertSame('unanswered', $stored['reply_status']);
         $this->request('POST', 'reviews/' . $reviews[5] . '/reply', ['reply_comment' => 'Thanks.'], 'another-owner')
             ->assertStatus(404);
     }

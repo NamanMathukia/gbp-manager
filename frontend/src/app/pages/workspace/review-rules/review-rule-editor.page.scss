@@ -1,0 +1,4 @@
+.rule-card { display: grid; gap: 14px; margin: 0; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+.rule-card legend { padding: 0 6px; font-weight: 600; }
+.rule-ratings { display: flex; flex-wrap: wrap; gap: 6px; }
+.rule-conditions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }

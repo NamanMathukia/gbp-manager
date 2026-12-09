@@ -70,10 +70,16 @@ final class LiveBusinessProfile
         ])['categories'] ?? [];
     }
 
+    public function locationAttributes(array $business): array
+    {
+        $resource = $this->locationName($business) . '/attributes';
+        return $this->request('GET', self::INFORMATION . $resource, [])['attributes'] ?? [];
+    }
+
     public function profileAttributes(array $business): array
     {
         $resource = $this->locationName($business);
-        $existing = $this->request('GET', self::INFORMATION . $resource . '/attributes', [])['attributes'] ?? [];
+        $existing = $this->locationAttributes($business);
         $query = ['parent' => $resource, 'pageSize' => 100];
         $definitions = [];
         $seen = [];
@@ -157,6 +163,64 @@ final class LiveBusinessProfile
             }
         }
         return ['changes' => $changes, 'diff_mask' => $result['diffMask'] ?? '', 'pending_mask' => $result['pendingMask'] ?? ''];
+    }
+
+    public function profilePhotos(array $business, bool $customers, string $pageToken): array
+    {
+        $query = ['pageSize' => 40];
+        if ($pageToken !== '') $query['pageToken'] = $pageToken;
+        $url = self::MY_BUSINESS . $this->parent($business) . '/media' . ($customers ? '/customers' : '');
+        $page = $this->request('GET', $url, $query);
+        $photos = [];
+        foreach (($page['mediaItems'] ?? []) as $item) {
+            if (($item['mediaFormat'] ?? '') === 'PHOTO' && !empty($item['name'])) {
+                $photos[] = self::photo($item);
+            }
+        }
+        return ['photos' => $photos, 'next_page_token' => $page['nextPageToken'] ?? null];
+    }
+
+    public function uploadProfilePhoto(array $business, string $bytes, string $mime, string $category): array
+    {
+        $media = self::MY_BUSINESS . $this->parent($business) . '/media';
+        $reference = $this->request('POST', $media . ':startUpload', [])['resourceName'] ?? null;
+        if (!is_string($reference) || strlen($reference) > 2048 || !preg_match('#^[a-zA-Z0-9._=+/-]+$#D', $reference)) {
+            throw new RuntimeException('Google did not return a valid photo upload reference.');
+        }
+        $segments = explode('/', $reference);
+        if (array_intersect($segments, ['', '.', '..'])) {
+            throw new RuntimeException('Google did not return a valid photo upload reference.');
+        }
+        // Send the file bytes to Google's fixed upload origin, never to a URL returned by the API.
+        $upload = 'https://mybusiness.googleapis.com/upload/v1/media/' . implode('/', array_map(rawurlencode(...), $segments));
+        $this->request('POST', $upload, ['upload_type' => 'media'], $bytes, $mime);
+        $item = $this->request('POST', $media, [], [
+            'mediaFormat' => 'PHOTO', 'locationAssociation' => ['category' => $category],
+            'dataRef' => ['resourceName' => $reference],
+        ]);
+        if (!is_string($item['name'] ?? null) || $item['name'] === '') {
+            throw new RuntimeException('Google did not confirm the photo submission.');
+        }
+        return self::photo($item);
+    }
+
+    private static function photo(array $item): array
+    {
+        return [
+            'id' => $item['name'],
+            'url' => self::photoUrl($item['googleUrl'] ?? null),
+            'thumbnail_url' => self::photoUrl($item['thumbnailUrl'] ?? null),
+            'category' => $item['locationAssociation']['category'] ?? null,
+            'description' => $item['description'] ?? null,
+            'contributor' => $item['attribution']['profileName'] ?? null,
+            'created_at' => $item['createTime'] ?? null,
+        ];
+    }
+
+    private static function photoUrl(mixed $url): ?string
+    {
+        return is_string($url) && filter_var($url, FILTER_VALIDATE_URL) && parse_url($url, PHP_URL_SCHEME) === 'https'
+            && parse_url($url, PHP_URL_USER) === null ? $url : null;
     }
 
     public function reviews(array $business): array
@@ -292,11 +356,17 @@ final class LiveBusinessProfile
         return $this->token = $auth->decryptToken($this->account['access_token']);
     }
 
-    private function request(string $method, string $url, array $query, ?array $body = null): array
+    private function request(
+        string $method, string $url, array $query, array|string|null $body = null, ?string $contentType = null,
+    ): array
     {
         $options = ['headers' => ['Authorization' => 'Bearer ' . $this->accessToken(), 'Accept' => 'application/json'],
             'query' => $query, 'http_errors' => false, 'allow_redirects' => false, 'connect_timeout' => 5, 'timeout' => 20];
-        if ($body !== null) {
+        if (is_string($body)) {
+            $options['headers']['Content-Type'] = $contentType ?? 'application/octet-stream';
+            $options['body'] = $body;
+            $options['timeout'] = 60;
+        } elseif ($body !== null) {
             $options['json'] = $body;
         }
         $response = ($this->http ?? single_service('curlrequest'))->request($method, $url, $options);
@@ -307,7 +377,7 @@ final class LiveBusinessProfile
                 str_contains($url, '/localPosts'));
         }
         $responseBody = $response->getBody();
-        return $status === 204 || $responseBody === null || $responseBody === ''
+        return is_string($body) || $status === 204 || $responseBody === null || $responseBody === ''
             ? [] : json_decode($responseBody, true, flags: JSON_THROW_ON_ERROR);
     }
 }

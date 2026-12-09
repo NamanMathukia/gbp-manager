@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Observable, finalize } from 'rxjs';
+import { Observable } from 'rxjs';
 import { ApiResponse, ApiService } from '../../../services/api.service';
 
 interface Period { openDay: string; closeDay: string; openTime: string; closeTime: string }
@@ -49,6 +49,7 @@ export class ProfileEditorComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly destroy = inject(DestroyRef);
   readonly businessId = input.required<number>();
+  readonly initialTab = input<string | null>(null);
   readonly closed = output<void>();
   readonly saved = output<void>();
   readonly busy = signal(false);
@@ -76,7 +77,10 @@ export class ProfileEditorComponent implements OnInit {
     More: [],
   } as const;
 
-  ngOnInit() { this.reload(); }
+  ngOnInit() {
+    this.activeTab = this.tabs.find(tab => tab === this.initialTab()) ?? 'About';
+    this.reload();
+  }
 
   private endpoint(suffix = 'profile-editor') {
     return '/businesses/' + this.businessId() + '/' + suffix;
@@ -86,6 +90,7 @@ export class ProfileEditorComponent implements OnInit {
     this.run(this.api.get<{ location: GoogleProfile; mapPinEditable: boolean }>(this.endpoint()), result => {
       this.mapPinEditable = result.mapPinEditable;
       this.setProfile(result.location);
+      this.setTab(this.activeTab);
     });
   }
 
@@ -262,8 +267,16 @@ export class ProfileEditorComponent implements OnInit {
     this.busy.set(true);
     this.error.set('');
     this.notice.set('');
-    request.pipe(takeUntilDestroyed(this.destroy), finalize(() => this.busy.set(false))).subscribe({
-      next: result => success(result.data), error: (error: Error) => this.error.set(error.message),
+    request.pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: result => {
+        // The linked Contact and More tabs can start a second request after profile load.
+        this.busy.set(false);
+        success(result.data);
+      },
+      error: (error: Error) => {
+        this.busy.set(false);
+        this.error.set(error.message);
+      },
     });
   }
 }

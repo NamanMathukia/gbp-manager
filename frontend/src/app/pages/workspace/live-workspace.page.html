@@ -70,44 +70,49 @@
     }
     @case ('businesses') {
       @if (business(); as location) {
-        <a class="text-link back-link" routerLink="/businesses">All business locations</a>
-        <section class="panel">
-          <div class="panel-heading"><div><h2>{{ location.location_name }}</h2><p>{{ location.primary_category }}</p></div><div class="actions"><button type="button" [disabled]="connecting()" (click)="profileDraft = null; showProfileEditor = true">Edit profile</button><a class="button" routerLink="/change-history" [queryParams]="{ business: location.id }">View history</a></div></div>
-          <dl class="details-grid profile-details">
-            <div><dt>Location</dt><dd>{{ location.address_line1 }} {{ location.city }}</dd></div>
-            <div><dt>Phone</dt><dd>{{ location.phone_number || '—' }}</dd></div>
-            <div><dt>Website</dt><dd>{{ location.website_url || '—' }}</dd></div>
-            <div><dt>Last successful sync</dt><dd>{{ (location.last_sync_at | workspaceDate:'MMM d, h:mm a ZZZZ') || 'Never' }}</dd></div>
-          </dl>
-        </section>
-        @if (showProfileEditor) {
-          <app-profile-editor [businessId]="location.id" (closed)="showProfileEditor = false" (saved)="reloadProfileSummary(location.id)" />
-        }
-        @if (profileDraft; as draft) {
-          <form class="panel workflow-form" (ngSubmit)="saveProfile(location.id)">
-            <h2>Edit profile</h2>
-            <label>Business name <input name="title" required maxlength="255" [(ngModel)]="draft.location_name"></label>
-            <label>Website <input name="website" type="url" maxlength="512" [(ngModel)]="draft.website_url"></label>
-            <label>Phone <input name="phone" type="tel" maxlength="64" [(ngModel)]="draft.phone_number"></label>
-            <label>Description <textarea name="description" maxlength="750" rows="4" [(ngModel)]="draft.profile_description"></textarea></label>
-            <div class="actions"><button type="button" (click)="profileDraft = null">Cancel</button><button type="submit" class="primary" [disabled]="connecting()">Save to Google</button></div>
-          </form>
-        }
-        <section class="panel">
-          <div class="panel-heading">
-            <div><h2>Synchronization</h2><p>Status: {{ location.sync_status }}</p>@if (location.sync_error) { <p>{{ location.sync_error }}</p> }</div>
-            <div class="actions"><button type="button" [disabled]="connecting()" (click)="syncProfile(location.id)">Pull latest profile</button><button type="button" [disabled]="connecting()" (click)="checkGoogleUpdates(location.id)">Check suggested updates</button><button type="button" [disabled]="connecting()" (click)="importReviews(location.id)">Import reviews</button></div>
-          </div>
-        </section>
-        @if (googleUpdates(); as updates) {
-          <section class="panel workflow-form">
-            <h3>Google suggested updates</h3>
-            <p>{{ updates.diff_mask ? 'Changed fields: ' + updates.diff_mask : 'Google reports no suggested updates.' }}</p>
-            @if (updates.pending_mask) { <p>Pending on Google: {{ updates.pending_mask }}</p> }
-            @if (updates.changes.location_name !== undefined || updates.changes.website_url !== undefined || updates.changes.phone_number !== undefined || updates.changes.profile_description !== undefined) {
-              <div class="actions"><button type="button" (click)="reviewGoogleUpdates(location)">Review supported changes</button></div>
-            }
+        @if (showBusinessPhotos) {
+          <a class="text-link back-link" routerLink="/businesses" [queryParams]="{ location: location.id }">Business overview</a>
+          <app-business-photos [businessId]="location.id" [locationName]="location.location_name" />
+        } @else {
+          <a class="text-link back-link" routerLink="/businesses">All business locations</a>
+          <section class="panel">
+            <div class="panel-heading"><div><h2>{{ location.location_name }}</h2><p>{{ location.primary_category }}</p></div><div class="actions"><button type="button" [disabled]="connecting()" (click)="profileDraft = null; profileEditorTab = null; showProfileEditor = true">Edit profile</button><a class="button" routerLink="/businesses" [queryParams]="{ location: location.id, view: 'photos' }">Photos</a><a class="button" routerLink="/change-history" [queryParams]="{ business: location.id }">View history</a></div></div>
+            <dl class="details-grid profile-details">
+              <div><dt>Location</dt><dd>{{ location.address_line1 }} {{ location.city }}</dd></div>
+              <div><dt>Phone</dt><dd>{{ location.phone_number || '—' }}</dd></div>
+              <div><dt>Website</dt><dd>{{ location.website_url || '—' }}</dd></div>
+              <div><dt>Last successful sync</dt><dd>{{ (location.last_sync_at | workspaceDate:'MMM d, h:mm a ZZZZ') || 'Never' }}</dd></div>
+            </dl>
           </section>
+          @if (showProfileEditor) {
+            <app-profile-editor [businessId]="location.id" [initialTab]="profileEditorTab" (closed)="showProfileEditor = false" (saved)="reloadProfileSummary(location.id)" />
+          }
+          @if (profileDraft; as draft) {
+            <form class="panel workflow-form" (ngSubmit)="saveProfile(location.id)">
+              <h2>Edit profile</h2>
+              <label>Business name <input name="title" required maxlength="255" [(ngModel)]="draft.location_name"></label>
+              <label>Website <input name="website" type="url" maxlength="512" [(ngModel)]="draft.website_url"></label>
+              <label>Phone <input name="phone" type="tel" maxlength="64" [(ngModel)]="draft.phone_number"></label>
+              <label>Description <textarea name="description" maxlength="750" rows="4" [(ngModel)]="draft.profile_description"></textarea></label>
+              <div class="actions"><button type="button" (click)="profileDraft = null">Cancel</button><button type="submit" class="primary" [disabled]="connecting()">Save to Google</button></div>
+            </form>
+          }
+          <section class="panel">
+            <div class="panel-heading">
+              <div><h2>Synchronization</h2><p>Status: {{ location.sync_status }}</p>@if (location.sync_error) { <p>{{ location.sync_error }}</p> }</div>
+              <div class="actions"><button type="button" [disabled]="connecting()" (click)="syncProfile(location.id)">Pull latest profile</button><button type="button" [disabled]="connecting()" (click)="checkGoogleUpdates(location.id)">Check suggested updates</button><button type="button" [disabled]="connecting()" (click)="importReviews(location.id)">Import reviews</button></div>
+            </div>
+          </section>
+          @if (googleUpdates(); as updates) {
+            <section class="panel workflow-form">
+              <h3>Google suggested updates</h3>
+              <p>{{ updates.diff_mask ? 'Changed fields: ' + updates.diff_mask : 'Google reports no suggested updates.' }}</p>
+              @if (updates.pending_mask) { <p>Pending on Google: {{ updates.pending_mask }}</p> }
+              @if (updates.changes.location_name !== undefined || updates.changes.website_url !== undefined || updates.changes.phone_number !== undefined || updates.changes.profile_description !== undefined) {
+                <div class="actions"><button type="button" (click)="reviewGoogleUpdates(location)">Review supported changes</button></div>
+              }
+            </section>
+          }
         }
       } @else if (!error()) {
         <section class="panel">
@@ -169,15 +174,20 @@
     }
     @case ('reviews') {
       <section class="panel">
-        <div class="panel-heading"><div><h2>Review inbox</h2><p>Customer feedback for your connected business locations.</p></div><a class="button" routerLink="/settings" fragment="review-replies">Reply settings</a></div>
+        <div class="panel-heading"><div><h2>Review inbox</h2><p>Customer feedback for your connected business locations.</p></div><a class="button" routerLink="/reviews/rules">Reply rules</a></div>
         <div class="filters review-filters">
           <label>Rating <select [(ngModel)]="reviewRating"><option [ngValue]="0">All ratings</option>@for (rating of [5, 4, 3, 2, 1]; track rating) { <option [ngValue]="rating">{{ rating }}</option> }</select></label>
           <label>Reply status <select [(ngModel)]="reviewReplyStatus"><option value="">All statuses</option><option value="unanswered">Awaiting reply</option><option value="replied">Replied</option></select></label>
         </div>
         @for (review of visibleReviews; track review.id) {
           <article class="review-row"><div><strong>{{ review.reviewer_name }}</strong><p>{{ review.location_name }}</p></div><div><strong>{{ review.star_rating }} / 5</strong><p>{{ review.comment }}</p></div><div class="actions compact">
-            @if (review.ai_eligible && (review.reply_mode === 'template' || review.reply_mode === 'ai')) {
-              <button type="button" [disabled]="connecting()" (click)="previewReply(review)">{{ review.reply_mode === 'template' ? 'Use template' : 'Generate AI draft' }}</button>
+            <label>Review photos
+              <select [ngModel]="review.photo_present" (ngModelChange)="setReviewPhoto(review, $event)" [disabled]="connecting()">
+                <option [ngValue]="null">Unknown</option><option [ngValue]="true">With photo</option><option [ngValue]="false">Without photo</option>
+              </select>
+            </label>
+            @if (review.suggested_reply && !review.reply_comment) {
+              <button type="button" [disabled]="connecting()" (click)="useReviewTemplate(review)">Use {{ review.matched_rule || 'template' }}</button>
             }
             <button type="button" [disabled]="connecting()" (click)="editReply(review)">{{ review.reply_comment ? 'Edit reply' : 'Reply' }}</button>
           </div></article>
@@ -208,38 +218,7 @@
           </label>
           <div class="actions"><button class="primary" type="submit" [disabled]="connecting()">Save settings</button></div>
         </form>
-        <section class="panel" id="review-replies">
-          <div class="panel-heading"><div><h2>Review replies</h2><p>Manual replies are always available. 1–3 star reviews use manual replies.</p></div></div>
-          @if (!automaticAvailable) {
-            <p class="inset">Automatic publication is off on this server for this workspace. You can still save your preference and use reply drafts.</p>
-          }
-          @for (policy of policies; track policy.rating) {
-            <form class="workflow-form" (ngSubmit)="saveReplyPolicy(policy)">
-              <h3>{{ policy.rating }}-star reviews</h3>
-              <label>Reply method
-                <select name="mode" [ngModel]="policy.mode" (ngModelChange)="updateReplyMode(policy, $event)">
-                  <option value="manual">Manual</option><option value="template">Fixed template</option><option value="ai">Local AI</option>
-                </select>
-              </label>
-              @if (policy.mode === 'template') {
-                <label>Exact reply text <textarea name="template" rows="3" maxlength="4096" required [(ngModel)]="policy.template"></textarea></label>
-              }
-              @if (policy.mode !== 'manual') {
-                <label>Publishing
-                  <select name="delivery" [(ngModel)]="policy.delivery" (ngModelChange)="automaticConsent[policy.rating] = false">
-                    <option value="review">Review drafts before publishing</option><option value="automatic">Publish automatically</option>
-                  </select>
-                </label>
-                @if (policy.delivery === 'automatic') {
-                  <label class="choice"><input type="checkbox" name="consent" [(ngModel)]="automaticConsent[policy.rating]">
-                    Authorize this method to publish replies to new {{ policy.rating }}-star reviews across this workspace’s connected locations on Google without individual approval.
-                  </label>
-                }
-              }
-              <div class="actions"><button class="primary" type="submit" [disabled]="connecting() || (policy.mode === 'template' && !policy.template?.trim())">Save {{ policy.rating }}-star policy</button></div>
-            </form>
-          }
-        </section>
+
 
       }
     }

@@ -13,7 +13,7 @@ final class WorkspaceAccessTest extends CIUnitTestCase
 
     public function testWorkspaceApisRejectUnregisteredSessions(): void
     {
-        foreach (['auth/me', 'dashboard/summary', 'accounts', 'businesses', 'reviews', 'change-history'] as $path) {
+        foreach (['auth/me', 'dashboard/summary', 'accounts', 'businesses', 'reviews', 'change-history', 'businesses/1/photos', 'review-rules'] as $path) {
             $this->withSession([])->get('api/v1/' . $path)->assertStatus(401);
         }
     }
@@ -29,7 +29,7 @@ final class WorkspaceAccessTest extends CIUnitTestCase
 
     public function testLogoutAndMutationsRejectMissingCsrf(): void
     {
-        foreach (['auth/logout', 'accounts/1/import', 'businesses/1/sync'] as $path) {
+        foreach (['auth/logout', 'accounts/1/import', 'businesses/1/sync', 'businesses/1/photos'] as $path) {
             $this->withSession($this->identity())->post('api/v1/' . $path)->assertStatus(403);
         }
     }

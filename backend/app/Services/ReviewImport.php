@@ -4,7 +4,6 @@
 namespace App\Services;
 
 use App\Models\ChangeHistoryModel;
-use App\Models\ReviewModel;
 use Throwable;
 
 final class ReviewImport
@@ -36,7 +35,7 @@ final class ReviewImport
                     'reply_comment' => $reply['comment'] ?? null,
                     'reply_updated_at' => isset($reply['updateTime']) ? gmdate('Y-m-d H:i:s', strtotime($reply['updateTime'])) : null,
                     'reply_status' => isset($reply['comment']) ? 'replied' : 'unanswered',
-                    'ai_eligible' => (int) ReviewModel::isEligibleForAiAutomation($rating), 'updated_at' => $now,
+                    'updated_at' => $now,
                 ];
                 $db->table('reviews')->updateFields(array_keys($data))->upsert($data + ['created_at' => $now]);
             }

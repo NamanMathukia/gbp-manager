@@ -338,38 +338,6 @@
           ]
         },
         {
-          "name": "Preview eligible review draft",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "X-CSRF-Token",
-                "value": "{{workspaceCsrf}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/v1/reviews/automate-test",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"review_id\": \"{{liveReviewId}}\",\n  \"dry_run\": true\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Publish a confirmed review reply",
           "request": {
             "method": "POST",
@@ -532,6 +500,53 @@
               }
             }
           ]
+        },
+        {
+          "name": "Get Google profile notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notifications?limit=50",
+            "description": "Run a profile sync first. Use before_id with the last notification ID from this page to fetch older changes."
+          }
+        },
+        {
+          "name": "List Business Profile gallery photos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/photos?source=business",
+            "description": "Use source=customers for customer photos. Pass page_token from next_page_token to load another page."
+          }
+        },
+        {
+          "name": "Upload a Business Profile gallery photo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{workspaceCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/photos",
+            "description": "Choose a JPEG or PNG and use a business authorized for testing. This submits the photo to Google.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "category",
+                  "type": "text",
+                  "value": "ADDITIONAL"
+                }
+              ]
+            }
+          }
         },
         {
           "name": "Get workspace posts",
@@ -744,54 +759,6 @@
           ]
         },
         {
-          "name": "Get review reply policies",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/v1/review-policies"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Save a review-first fixed template for four stars",
-          "request": {
-            "method": "PUT",
-            "url": "{{baseUrl}}/api/v1/review-policies/4",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "X-CSRF-Token",
-                "value": "{{workspaceCsrf}}"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"mode\": \"template\",\n  \"delivery\": \"review\",\n  \"template\": \"Thank you for your feedback!\"\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Review-first fixed template', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.delivery).to.eql('review'); });"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Read business profile editor fields",
           "request": {
             "method": "GET",
@@ -905,6 +872,57 @@
               }
             }
           ]
+        },
+        {
+          "name": "Get review reply rules",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/review-rules"
+          }
+        },
+        {
+          "name": "Save reply rule list",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{workspaceCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/review-rules",
+            "description": "Replaces the workspace rule list. Adjust the fixture before running against a workspace with existing rules.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rules\": [\n    {\n      \"id\": \"sample-photo-rule\",\n      \"name\": \"Photo without text\",\n      \"ratings\": [\n        3,\n        4,\n        5\n      ],\n      \"text\": \"without\",\n      \"photo\": \"with\",\n      \"action\": \"template\",\n      \"template\": \"Thanks for sharing a photo.\"\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Confirm a review has a photo",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{workspaceCsrf}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/reviews/{{liveReviewId}}/photo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"photo_present\": true\n}"
+            }
+          }
         }
       ]
     },

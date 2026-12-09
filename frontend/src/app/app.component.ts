@@ -7,7 +7,7 @@ import { IonApp, IonIcon } from '@ionic/angular';
 import { WorkspaceSession } from './services/workspace-session';
 import { addIcons } from 'ionicons';
 import {
-  addOutline, businessOutline, chevronForwardOutline, downloadOutline, gridOutline,
+  addOutline, businessOutline, notificationsOutline, chevronForwardOutline, downloadOutline, gridOutline,
   documentTextOutline, menuOutline, personAddOutline, searchOutline, settingsOutline, starOutline,
   syncOutline, timeOutline,
 } from 'ionicons/icons';
@@ -17,6 +17,7 @@ export const navigation = [
   { label: 'Businesses', title: 'Business Locations', path: 'businesses', icon: 'business-outline' },
   { label: 'Reviews', title: 'Reviews', path: 'reviews', icon: 'star-outline' },
   { label: 'Posts', title: 'Posts', path: 'posts', icon: 'document-text-outline' },
+  { label: 'Notifications', title: 'Notifications', path: 'notifications', icon: 'notifications-outline' },
   { label: 'Change History', title: 'Change History', path: 'change-history', icon: 'time-outline' },
   { label: 'Google Accounts', title: 'Google Accounts', path: 'google-accounts', icon: 'person-add-outline' },
   { label: 'Settings', title: 'Settings', path: 'settings', icon: 'settings-outline' },
@@ -43,7 +44,7 @@ export class AppComponent {
         this.workspace.nativeElement.scrollTop = 0;
       }
     });
-    addIcons({ addOutline, businessOutline, chevronForwardOutline, downloadOutline, gridOutline,
+    addIcons({ addOutline, businessOutline, notificationsOutline, chevronForwardOutline, downloadOutline, gridOutline,
       documentTextOutline, menuOutline, personAddOutline, searchOutline, settingsOutline, starOutline, syncOutline, timeOutline });
   }
 

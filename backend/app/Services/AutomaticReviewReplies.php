@@ -13,7 +13,7 @@ final class AutomaticReviewReplies
     public function run(string $owner): array
     {
         $result = ['locations' => 0, 'published' => 0, 'failed' => 0];
-        if (!ReviewReplyPolicy::permitsLivePublishing($owner)) {
+        if (!ReviewReplyRules::permitsLivePublishing($owner)) {
             return $result;
         }
 
@@ -24,9 +24,9 @@ final class AutomaticReviewReplies
         }
 
         try {
-            $policies = new ReviewReplyPolicy();
-            $automatic = array_filter(array_map(static fn (int $rating) => $policies->forRating($owner, $rating),
-                ReviewReplyPolicy::RATINGS), static fn (array $policy) => $policy['delivery'] === 'automatic' && $policy['automatic_from']);
+            $policies = new ReviewReplyRules();
+            $rules = $policies->all($owner);
+            $automatic = array_filter($rules, static fn (array $rule) => $rule['action'] === 'automatic' && $rule['automatic_from']);
             if (!$automatic) {
                 return $result;
             }
@@ -48,21 +48,21 @@ final class AutomaticReviewReplies
                 }
             }
 
-            // Restrict each batch to recent, unanswered reviews that arrived after automatic publishing consent.
-            foreach ($automatic as $policy) {
-                $items = $db->table('reviews r')->select('r.id')
-                    ->join('businesses b', 'b.id = r.business_id')->join('google_accounts a', 'a.id = b.google_account_id')
-                    ->where('a.owner_sub', $owner)->where('a.status', 'active')
-                    ->where('r.star_rating', $policy['rating'])->where('r.reply_status', 'unanswered')
-                    ->where('r.auto_reply_attempted_at', null)->where('r.review_created_at >', $policy['automatic_from'])
-                    ->where('r.review_created_at >=', gmdate('Y-m-d H:i:s', time() - 30 * 86400))
-                    ->orderBy('r.id')->limit(10)->get()->getResultArray();
-                foreach ($items as $item) {
-                    $outcome = $this->dispatch((int) $item['id'], $owner, $policy);
-                    if ($outcome !== null) {
-                        $result[$outcome]++;
-                    }
-                }
+            $items = $db->table('reviews r')->select('r.*')
+                ->join('businesses b', 'b.id = r.business_id')->join('google_accounts a', 'a.id = b.google_account_id')
+                ->where('a.owner_sub', $owner)->where('a.status', 'active')
+                ->whereIn('r.star_rating', [4, 5])->where('r.reply_status', 'unanswered')
+                ->where('r.auto_reply_attempted_at', null)
+                ->where('r.review_created_at >=', gmdate('Y-m-d H:i:s', time() - 30 * 86400))
+                ->orderBy('r.id')->get()->getResultArray();
+            $attempts = 0;
+            foreach ($items as $item) {
+                $rule = ReviewReplyRules::match($rules, $item);
+                if (($rule['action'] ?? null) !== 'automatic' || empty($rule['automatic_from'])
+                    || $item['review_created_at'] <= $rule['automatic_from']) continue;
+                $outcome = $this->dispatch((int) $item['id'], $owner);
+                if ($outcome !== null) $result[$outcome]++;
+                if (++$attempts >= 10) break;
             }
             return $result;
         } finally {
@@ -70,7 +70,7 @@ final class AutomaticReviewReplies
         }
     }
 
-    private function dispatch(int $id, string $owner, array $selected): ?string
+    private function dispatch(int $id, string $owner): ?string
     {
         $db = db_connect();
         $lock = 'gbp_review_' . $id;
@@ -80,14 +80,15 @@ final class AutomaticReviewReplies
         try {
             $reviews = model(ReviewModel::class);
             $review = $reviews->find($id);
-            if (!$review || !ReviewModel::isEligibleForAiAutomation((int) $review['star_rating'])
+            if (!$review || !ReviewModel::canAutomaticallyReply((int) $review['star_rating'])
                 || $review['reply_status'] !== 'unanswered' || $review['auto_reply_attempted_at'] !== null) {
                 return null;
             }
             $business = LiveBusinessProfile::ownedBusiness((int) $review['business_id'], $owner);
-            $policies = new ReviewReplyPolicy();
-            $policy = $policies->forRating($owner, (int) $review['star_rating']);
-            if (!$business || !ReviewReplyPolicy::permitsLivePublishing($owner) || $policy !== $selected) {
+            $policies = new ReviewReplyRules();
+            $policy = ReviewReplyRules::match($policies->all($owner), $review);
+            if (!$business || !ReviewReplyRules::permitsLivePublishing($owner) || ($policy['action'] ?? null) !== 'automatic'
+                || empty($policy['automatic_from']) || $review['review_created_at'] <= $policy['automatic_from']) {
                 return null;
             }
 
@@ -103,23 +104,19 @@ final class AutomaticReviewReplies
             try {
                 $google = LiveBusinessProfile::forBusiness($business, $owner);
                 $current = $google->review($business, $review['google_review_id']);
-                $expected = $policy['rating'] === 4 ? 'FOUR' : 'FIVE';
-                if (!empty($current['reviewReply']['comment']) || ($current['starRating'] ?? '') !== $expected) {
-                    throw new RuntimeException('The Google review changed or already has a reply. Reimport before replying.');
-                }
-                $text = $policy['mode'] === 'template' ? $policy['template']
-                    : (new ReviewDraft())->generate($policy['rating'], $current['comment'] ?? '');
-                if ($policies->forRating($owner, $policy['rating']) !== $policy
+                $expected = (int) $review['star_rating'] === 4 ? 'FOUR' : 'FIVE';
+                $review['comment'] = $current['comment'] ?? '';
+                if (!empty($current['reviewReply']['comment']) || ($current['starRating'] ?? '') !== $expected
+                    || ReviewReplyRules::match($policies->all($owner), $review) !== $policy
                     || !LiveBusinessProfile::ownedBusiness((int) $review['business_id'], $owner)) {
-                    throw new RuntimeException('Reply preferences or account access changed before publication.');
+                    throw new RuntimeException('The Google review, reply preferences, or account access changed.');
                 }
+                $text = $policy['template'];
                 $reply = $google->reply($business, $review['google_review_id'], $text);
                 $published = $reply['comment'] ?? $text;
                 $now = gmdate('Y-m-d H:i:s');
                 if (!$reviews->update($id, [
                     'reply_comment' => $published, 'reply_status' => 'replied', 'reply_updated_at' => $now,
-                    'ai_reply_generated' => (int) ($policy['mode'] === 'ai'),
-                    'ai_replied_at' => $policy['mode'] === 'ai' ? $now : null,
                 ])) {
                     throw new RuntimeException('Could not save the Google reply locally.');
                 }
@@ -129,7 +126,7 @@ final class AutomaticReviewReplies
 
             model(ChangeHistoryModel::class)->record([
                 'business_id' => $business['id'], 'google_account_id' => $business['google_account_id'],
-                'action_type' => 'review_automatic_' . $policy['mode'], 'entity_type' => 'review',
+                'action_type' => 'review_automatic_template', 'entity_type' => 'review',
                 'entity_id' => (string) $id, 'new_value' => $published, 'status' => $message ? 'failed' : 'success',
                 'error_details' => $message,
             ]);

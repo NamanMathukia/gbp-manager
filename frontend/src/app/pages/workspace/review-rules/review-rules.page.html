@@ -1,0 +1,37 @@
+<!-- List saved rules independently from the form that edits them. -->
+<section class="page">
+  <nav aria-label="Breadcrumb" class="workspace-breadcrumb">
+    <ol>
+      <li><a class="text-link" routerLink="/reviews">Reviews</a></li>
+      <li aria-current="page">Reply rules</li>
+    </ol>
+  </nav>
+  @if (error()) { <p class="notice" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Reply rules</h2><p>Unmatched reviews stay manual.</p></div>
+      @if (ready() && !busy() && rules().length < 30) {
+        <a class="button primary" routerLink="/reviews/rules/new">Add rule</a>
+      }
+    </div>
+    @if (ready()) {
+      @for (rule of rules(); track rule.id) {
+        <article class="post-row">
+          <div>
+            <strong>{{ rule.name }}</strong>
+            <p>{{ rule.ratings.join(', ') }} {{ rule.ratings.length === 1 ? 'star' : 'stars' }} &middot;
+              {{ rule.text === 'any' ? 'Any text' : rule.text === 'with' ? 'With text' : 'Without text' }} &middot;
+              {{ rule.photo === 'any' ? 'Any photo status' : rule.photo === 'with' ? 'With photo' : 'Without photo' }}</p>
+            <p>{{ rule.action === 'manual' ? 'Manual reply' : rule.action === 'template' ? 'Review before sending' : 'Send automatically' }}</p>
+          </div>
+          <div class="actions compact">
+            @if (!busy()) { <a class="button" [routerLink]="['/reviews/rules', rule.id, 'edit']">Edit</a> }
+            <button type="button" [disabled]="busy()" (click)="requestRemoval(rule)">Remove</button>
+          </div>
+        </article>
+      } @empty { <p class="inset">No rules yet. Add a rule to reuse a reply across matching reviews.</p> }
+    } @else if (busy()) { <p class="inset" role="status">Loading rules...</p> }
+  </section>
+</section>
+<app-rule-confirmation #confirmation (confirmed)="remove()" />

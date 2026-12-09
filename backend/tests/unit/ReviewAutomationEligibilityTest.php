@@ -11,7 +11,7 @@ use CodeIgniter\Test\CIUnitTestCase;
  * Verifies the mandatory Review Automation Business Rule:
  *
  * Rule:
- * - AI automated responses are strictly allowed ONLY for 4-star and 5-star reviews.
+ * - Automatic responses are strictly allowed ONLY for 4-star and 5-star reviews.
  * - Reviews rated 1, 2, or 3 stars must NEVER be automatically replied to under any condition.
  *
  * @internal
@@ -24,8 +24,8 @@ final class ReviewAutomationEligibilityTest extends CIUnitTestCase
     public function testOneStarReviewIsDisallowed(): void
     {
         $this->assertFalse(
-            ReviewModel::isEligibleForAiAutomation(1),
-            '1-star review must NEVER be eligible for AI automation.'
+            ReviewModel::canAutomaticallyReply(1),
+            '1-star review must NEVER be eligible for automatic replies.'
         );
     }
 
@@ -35,8 +35,8 @@ final class ReviewAutomationEligibilityTest extends CIUnitTestCase
     public function testTwoStarReviewIsDisallowed(): void
     {
         $this->assertFalse(
-            ReviewModel::isEligibleForAiAutomation(2),
-            '2-star review must NEVER be eligible for AI automation.'
+            ReviewModel::canAutomaticallyReply(2),
+            '2-star review must NEVER be eligible for automatic replies.'
         );
     }
 
@@ -46,8 +46,8 @@ final class ReviewAutomationEligibilityTest extends CIUnitTestCase
     public function testThreeStarReviewIsDisallowed(): void
     {
         $this->assertFalse(
-            ReviewModel::isEligibleForAiAutomation(3),
-            '3-star review must NEVER be eligible for AI automation.'
+            ReviewModel::canAutomaticallyReply(3),
+            '3-star review must NEVER be eligible for automatic replies.'
         );
     }
 
@@ -57,8 +57,8 @@ final class ReviewAutomationEligibilityTest extends CIUnitTestCase
     public function testFourStarReviewIsAllowed(): void
     {
         $this->assertTrue(
-            ReviewModel::isEligibleForAiAutomation(4),
-            '4-star review should be eligible for AI reply.'
+            ReviewModel::canAutomaticallyReply(4),
+            '4-star review should be eligible for automatic reply.'
         );
     }
 
@@ -68,8 +68,8 @@ final class ReviewAutomationEligibilityTest extends CIUnitTestCase
     public function testFiveStarReviewIsAllowed(): void
     {
         $this->assertTrue(
-            ReviewModel::isEligibleForAiAutomation(5),
-            '5-star review should be eligible for AI reply.'
+            ReviewModel::canAutomaticallyReply(5),
+            '5-star review should be eligible for automatic reply.'
         );
     }
 
@@ -78,8 +78,8 @@ final class ReviewAutomationEligibilityTest extends CIUnitTestCase
      */
     public function testOutOfBoundsRatingsAreRejected(): void
     {
-        $this->assertFalse(ReviewModel::isEligibleForAiAutomation(0));
-        $this->assertFalse(ReviewModel::isEligibleForAiAutomation(6));
-        $this->assertFalse(ReviewModel::isEligibleForAiAutomation(-1));
+        $this->assertFalse(ReviewModel::canAutomaticallyReply(0));
+        $this->assertFalse(ReviewModel::canAutomaticallyReply(6));
+        $this->assertFalse(ReviewModel::canAutomaticallyReply(-1));
     }
 }

@@ -1,0 +1,57 @@
+<!-- Browse gallery photos for this location and open its dedicated upload page. -->
+<section class="panel" aria-labelledby="photo-gallery-title">
+  <div class="panel-heading">
+    <div><h2 id="photo-gallery-title">Photos</h2><p>{{ locationName() }}</p></div>
+    <a class="button primary" [routerLink]="['/businesses', businessId(), 'photos', 'upload']"
+      [queryParams]="{ photoSource: source() }">Upload photo</a>
+  </div>
+
+  <div class="gallery-body">
+    @if (notice) { <p class="notice" role="status">{{ notice }}</p> }
+    <div class="gallery-tools">
+      <div class="actions" role="group" aria-label="Photo source">
+        <button type="button" [class.primary]="source() === 'business'" [attr.aria-pressed]="source() === 'business'"
+          [disabled]="loading()" (click)="setSource('business')">Business photos</button>
+        <button type="button" [class.primary]="source() === 'customers'" [attr.aria-pressed]="source() === 'customers'"
+          [disabled]="loading()" (click)="setSource('customers')">Customer photos</button>
+      </div>
+      <button type="button" (click)="load()" [disabled]="loading()">Refresh</button>
+    </div>
+
+    @if (galleryError()) { <p class="notice" role="alert">{{ galleryError() }}</p> }
+    <div class="photo-grid" [attr.aria-busy]="loading()">
+      @for (photo of photos(); track photo.id) {
+        <figure class="photo-card">
+          @if ((photo.thumbnail_url || photo.url) && !unavailable().has(photo.id)) {
+            <button type="button" class="photo-thumb" (click)="openPhoto(photo)" [attr.aria-label]="'Enlarge ' + (photo.description || 'photo ' + ($index + 1))">
+              <img [src]="photo.thumbnail_url || photo.url" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="markUnavailable(photo.id)">
+            </button>
+          } @else {
+            <div class="photo-unavailable">Preview unavailable</div>
+          }
+          <figcaption>
+            <strong>{{ photo.contributor || categories[photo.category || ''] || (source() === 'customers' ? 'Customer photo' : 'Business photo') }}</strong>
+            @if (photo.created_at) { <small>{{ photo.created_at | workspaceDate:'MMM d, y' }}</small> }
+          </figcaption>
+        </figure>
+      } @empty {
+        @if (!loading() && !galleryError()) {
+          <p class="gallery-empty">{{ nextPage() ? 'No photos on this page. Load more to keep browsing.' : source() === 'customers' ? 'No customer photos found.' : 'No business photos found. Upload a photo to get started.' }}</p>
+        }
+      }
+    </div>
+    @if (loading()) { <p role="status">Loading photos…</p> }
+    @if (nextPage()) { <button type="button" (click)="load(true)" [disabled]="loading()">Load more photos</button> }
+  </div>
+</section>
+
+<dialog #viewer class="photo-viewer" aria-label="Photo preview" (close)="viewed.set(null)">
+  @if (viewed(); as photo) {
+    <div class="gallery-tools">
+      <strong>{{ photo.contributor || categories[photo.category || ''] || 'Photo preview' }}</strong>
+      <button type="button" (click)="closePhoto()">Close</button>
+    </div>
+    <img [src]="photo.url || photo.thumbnail_url" [alt]="photo.description || 'Business profile photo'" referrerpolicy="no-referrer">
+    @if (photo.description) { <p>{{ photo.description }}</p> }
+  }
+</dialog>

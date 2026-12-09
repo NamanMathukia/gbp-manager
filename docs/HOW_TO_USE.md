@@ -46,13 +46,13 @@ Sign in from the frontend, then open **Google Accounts** to connect your authori
 
 ## 4. Reviews and scheduled jobs
 
-Configure per-rating replies under **Settings → Review replies**. Manual replies are available for all ratings. Fixed templates and local AI drafts are limited to 4 and 5 stars. For AI drafts, install [Ollama](https://ollama.com/download/windows) and run `ollama pull qwen2.5:1.5b`.
+Open **Reviews → Reply rules**. **Add rule** or **Edit** opens a dedicated editor with links back to Reviews and Reply rules. Saving or removing a rule takes one confirmation. Create a rule by choosing any combination of ratings, text, and photo conditions. Write the template or leave the reply manual. Overlapping rules must be narrowed before saving. Confirm a review’s photo status in the inbox when applying a photo-specific rule. Google’s reviews API does not provide that field. Rules that include ratings 1–3 require a person to send the reply.
 
 To run scheduled sync or publishing, configure Windows Task Scheduler to launch the applicable command with `backend` as its working directory.
 
 - `php spark gbp:sync`
 - `php spark gbp:publish-posts`
-- `php spark gbp:reply-reviews` for opted-in first-party automation only. See [project status](PROGRESS.md#per-rating-review-replies) for setup and constraints.
+- `php spark gbp:reply-reviews` for opted-in first-party automation only. See [project status](PROGRESS.md#review-reply-rules) for setup and constraints.
 
 ## Posts
 
@@ -73,6 +73,14 @@ The command starts the API on port 8090, serves saved media through a separate l
 `php spark gbp:run` checks due posts every minute. Add `--jobs` to also run enabled profile sync, or pass `--no-jobs` if an external scheduler runs your jobs. Keep the built-in frontend dev server and MySQL running as usual. Saved local attachments use the active tunnel address when published, including drafts saved before a tunnel restart.
 
 For separately hosted media, set `posts.publicMediaBaseUrl` to the publicly reachable HTTPS URL for `/api/v1/post-media` in `backend/.env` and start the API as usual. When starting the API separately, for 30 MB videos set PHP's `upload_max_filesize` to at least 30M and `post_max_size` to a larger value such as 32M. The files are stored in `backend/writable/post-media`.
+
+## Google profile notifications
+
+Apply the current migrations with `php spark migrate`. Use **Pull latest profile** from a business detail screen, or run scheduled sync through `php spark gbp:run --jobs` for workspaces with automatic sync enabled. Open **Notifications** to review detected changes and follow the link to the relevant profile editor tab. The first full pull compares locally cached fields and establishes the baseline for the remaining fields and attributes.
+
+## Business photos
+
+Open a business location and choose **Photos**. Switch between Business photos and Customer photos, and select a thumbnail to enlarge it. Choose **Upload photo** to open the location’s upload page. Select a JPEG or PNG between 10 KB and 5 MB and at least 250 × 250 pixels, choose a category, then submit it to Google. This upload goes directly through PHP to Google's location media API. Google can take time to approve and display the photo.
 
 ## 5. Verification
 

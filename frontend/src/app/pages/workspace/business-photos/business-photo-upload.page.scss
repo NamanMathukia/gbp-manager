@@ -1,0 +1,4 @@
+/* Keep the file preview and upload controls grouped on the dedicated page. */
+.upload-panel { width: min(100%, 720px); }
+.photo-selected { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
+.photo-selected img { width: 76px; height: 76px; object-fit: cover; border-radius: 6px; }

@@ -12,6 +12,7 @@ use Throwable;
 use App\Services\LiveBusinessProfile;
 use App\Services\ProfileEditConfirmation;
 use App\Services\BusinessProfileImportFailure;
+use App\Services\BusinessProfileSync;
 
 class Businesses extends BaseController
 {
@@ -171,7 +172,6 @@ class Businesses extends BaseController
             return $this->result(404, 'Business profile not found.');
         }
         $db = db_connect();
-        $startedTransaction = false;
         $confirmation = new ProfileEditConfirmation();
         $edits = [];
         $recorded = false;
@@ -191,22 +191,9 @@ class Businesses extends BaseController
                 return $this->result(200, 'Profile edits submitted to Google. Check Change History for confirmation.',
                     array_replace($business, $profile));
             }
-            $profile = $google->location($business);
-            $updated = $profile + ['sync_status' => 'synced', 'last_sync_at' => gmdate('Y-m-d H:i:s'), 'updated_at' => gmdate('Y-m-d H:i:s'), 'sync_error' => null];
-            $db->transException(true)->transStart();
-            $startedTransaction = true;
-            $db->table('businesses')->where('id', $id)->update($updated);
-            if (!$this->audit($business, 'profile_synced', $profile, null) || !$db->transComplete()) {
-                throw new \RuntimeException('Could not save the profile audit.');
-            }
-            $startedTransaction = false;
-            $confirmation->reconcile($google, $business);
-            return $this->result(200, 'Profile synchronized with Google.', array_replace($business, $updated));
+            $updated = (new BusinessProfileSync())->pull($google, $business, 'profile_synced');
+            return $this->result(200, 'Profile synchronized with Google.', $updated);
         } catch (Throwable $error) {
-            if ($startedTransaction) {
-                $db->transRollback();
-                $db->resetTransStatus();
-            }
             $message = $error instanceof BusinessProfileImportFailure ? $error->getMessage()
                 : 'The operation could not be confirmed. Sync the profile before retrying an edit.';
             if ($fields) {

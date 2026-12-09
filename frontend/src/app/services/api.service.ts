@@ -41,11 +41,16 @@ export interface DashboardSummaryData {
   recent_activity: RecentActivityItem[];
 }
 
-export interface ReviewReplyPolicy {
-  rating: 4 | 5;
-  mode: 'manual' | 'template' | 'ai';
-  delivery: 'review' | 'automatic';
+export interface ReviewReplyRule {
+  id: string;
+  name: string;
+  ratings: number[];
+  text: 'any' | 'with' | 'without';
+  photo: 'any' | 'with' | 'without';
+  action: 'manual' | 'template' | 'automatic';
   template: string | null;
+  automatic_from?: string | null;
+  automatic_consent?: boolean;
 }
 
 export interface ReviewData {
@@ -60,11 +65,10 @@ export interface ReviewData {
   reply_comment: string | null;
   reply_updated_at: string | null;
   reply_status: 'unanswered' | 'replied' | 'failed';
-  ai_eligible: boolean;
   auto_reply_attempted_at?: string | null;
-  reply_mode?: ReviewReplyPolicy['mode'];
-  ai_reply_generated: number;
-  ai_replied_at: string | null;
+  photo_present: boolean | null;
+  suggested_reply: string | null;
+  matched_rule: string | null;
   location_name?: string;
 }
 
@@ -110,8 +114,6 @@ export interface ChangeHistoryItem {
 }
 
 export interface AppSettings {
-  ai_dry_run: boolean;
-  ai_allowed_ratings: number[];
   sync_interval_minutes: number;
   auto_sync_enabled: boolean;
 }
@@ -171,15 +173,16 @@ export class ApiService {
   /**
    * Submit manual review reply.
    */
-  replyToReview(reviewId: number, replyComment: string): Observable<ApiResponse<ReviewData>> {
-    return this.post<ReviewData>(`/reviews/${reviewId}/reply`, { reply_comment: replyComment });
+  replyToReview(reviewId: number, replyComment: string): Observable<ApiResponse<Partial<ReviewData>>> {
+    return this.post<Partial<ReviewData>>(`/reviews/${reviewId}/reply`, { reply_comment: replyComment });
   }
 
   /**
-   * Test AI automation for a review.
+   * Save the user-confirmed review photo status and recalculate the matching template.
    */
-  previewReviewReply(reviewId: number): Observable<ApiResponse<{ draft: string; dry_run: boolean }>> {
-    return this.post('/reviews/automate-test', { review_id: reviewId, dry_run: true });
+  setReviewPhoto(reviewId: number, photo_present: boolean | null) {
+    return this.put<Pick<ReviewData, 'photo_present' | 'suggested_reply' | 'matched_rule'>>(
+      '/reviews/' + reviewId + '/photo', { photo_present });
   }
 
   /**
@@ -263,14 +266,12 @@ export class ApiService {
     return this.delete<{ id: number }>(`/accounts/${id}`);
   }
 
-  getReviewPolicies() {
-    return this.get<{ policies: ReviewReplyPolicy[]; live_automatic_available: boolean }>('/review-policies');
+  getReviewRules() {
+    return this.get<{ rules: ReviewReplyRule[]; revision: string; live_automatic_available: boolean }>('/review-rules');
   }
 
-  updateReviewPolicy(policy: ReviewReplyPolicy, consent: boolean) {
-    return this.put<ReviewReplyPolicy>('/review-policies/' + policy.rating, {
-      mode: policy.mode, delivery: policy.delivery, template: policy.template, automatic_consent: consent,
-    });
+  saveReviewRules(rules: ReviewReplyRule[], revision: string) {
+    return this.put<ReviewReplyRule[]>('/review-rules', { rules, revision });
   }
 
   get<T>(endpoint: string): Observable<ApiResponse<T>> {
