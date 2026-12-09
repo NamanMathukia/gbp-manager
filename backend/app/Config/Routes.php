@@ -31,6 +31,7 @@ $routes->group('api/v1', static function (RouteCollection $routes): void {
 
     // Businesses & In-Page Synchronization
     $routes->get('businesses', 'Api\V1\Businesses::index', ['filter' => 'workspace']);
+    $routes->get('businesses/(:num)/performance', 'Api\V1\BusinessPerformance::index/$1', ['filter' => 'workspace']);
     $routes->get('businesses/(:num)/photos', 'Api\V1\BusinessPhotos::index/$1', ['filter' => 'workspace']);
     $routes->post('businesses/(:num)/photos', 'Api\V1\BusinessPhotos::upload/$1', ['filter' => 'workspace']);
     $routes->get('businesses/(:num)/profile-editor', 'Api\V1\ProfileEditor::show/$1', ['filter' => 'workspace']);

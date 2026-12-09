@@ -1,0 +1,106 @@
+<div class="page performance-page">
+  <header class="section-intro">
+    <div>
+      <a class="back-link" routerLink="/businesses" [queryParams]="{ location: businessId }">← Business details</a>
+      @if (locationName()) { <h2>{{ locationName() }}</h2> }
+    </div>
+  </header>
+  <form class="panel date-filter" (ngSubmit)="load()">
+    <label>From <input type="date" name="from" [(ngModel)]="start" [max]="end" required></label>
+    <label>To <input type="date" name="to" [(ngModel)]="end" [min]="start" [max]="today" required></label>
+    <button type="submit" class="primary" [disabled]="loading() || keywordLoading() || !start || !end">Apply dates</button>
+  </form>
+  @if (loading()) {
+    <section class="panel report-panel status-panel" role="status">
+      <h3>Loading performance</h3>
+      <p>Fetching metrics from Google Business Profile.</p>
+    </section>
+  }
+  @if (error()) {
+    <section class="panel report-panel status-panel">
+      <div role="alert"><h3>Performance data unavailable</h3><p>{{ error() }}</p></div>
+      <div class="actions">
+        @if (error().startsWith('Enable the Business Profile Performance API')) {
+          <a class="button primary" href="https://console.cloud.google.com/apis/library/businessprofileperformance.googleapis.com" target="_blank" rel="noopener">Open Google Cloud</a>
+        }
+        <button type="button" (click)="load()">Retry</button>
+      </div>
+    </section>
+  }
+  @if (data()) {
+    <div class="metrics">
+      @for (key of overviewMetrics; track key) {
+        <button type="button" class="metric metric-card" [attr.aria-pressed]="selected() === key" (click)="selected.set(key)">
+          <span>{{ metricNames[key] }}</span>
+          <strong>{{ metricTotals()[key] ?? '—' }}</strong>
+        </button>
+      }
+    </div>
+    <section class="panel report-panel">
+    <div class="metric-picker">
+      <label>Metric <select [ngModel]="selected()" (ngModelChange)="selected.set($event)">
+        <option value="overview">Overview</option>
+        @for (key of metricKeys; track key) { <option [value]="key">{{ metricNames[key] }}</option> }
+      </select></label>
+      <label>Group by <select [ngModel]="grouping()" (ngModelChange)="grouping.set($event)">
+        <option value="day">Day</option><option value="month">Month</option>
+      </select></label>
+    </div>
+    <h3>{{ selectedLabel() }}</h3>
+    @if (points().length) {
+      <p><strong>{{ total() }}</strong> across reported dates</p>
+      <div class="chart" aria-hidden="true">
+        @for (point of points(); track point.date) {
+          <span [style.height.rem]="0.15 + 9.8 * point.value / peak()" [title]="point.date + ' · ' + point.value"></span>
+        }
+      </div>
+      <details [open]="grouping() === 'month'">
+        <summary>Values by {{ grouping() }}</summary>
+        <table><thead><tr><th scope="col">Period</th><th scope="col">Value</th></tr></thead><tbody>
+          @for (point of points(); track point.date) {
+            <tr><td>
+              @if (grouping() === 'month') {
+                <button type="button" (click)="drillDown(point.date)">{{ point.date }}</button>
+              } @else { {{ point.date }} }
+            </td><td>{{ point.value }}</td></tr>
+          }
+        </tbody></table>
+      </details>
+    } @else {
+      <p>Google returned no values for this metric in the selected period.</p>
+    }
+    </section>
+    @if (latestDay(); as day) {
+      <section class="panel report-panel">
+      <h3>Latest daily report · {{ day }}</h3>
+      <p>Google may publish recent figures later.</p>
+      <table><thead><tr><th scope="col">Metric</th><th scope="col">Value</th></tr></thead><tbody>
+        @for (key of metricKeys; track key) {
+          <tr><td>{{ metricNames[key] }}</td><td>{{ latestValues()[key] ?? 'No data' }}</td></tr>
+        }
+      </tbody></table>
+      </section>
+    }
+    <section class="panel report-panel">
+    <h3>Search keywords</h3>
+    <p>Google reports keyword impressions by whole month.</p>
+    <button type="button" [disabled]="keywordLoading()" (click)="loadKeywords()">Load search keywords</button>
+    @if (keywordLoading()) { <p role="status">Loading search keywords…</p> }
+    @if (keywordError()) { <p role="alert">{{ keywordError() }}</p> }
+    @if (keywords(); as page) {
+      <table><thead><tr><th scope="col">Search term</th><th scope="col">Impressions</th></tr></thead><tbody>
+        @for (entry of page.searchKeywordsCounts ?? []; track entry.searchKeyword) {
+          <tr><td>{{ entry.searchKeyword }}</td><td>
+            @if (entry.insightsValue.value; as value) { {{ value }} }
+            @else if (entry.insightsValue.threshold; as threshold) { Fewer than {{ threshold }} }
+            @else { No data }
+          </td></tr>
+        } @empty { <tr><td colspan="2">Google returned no search keywords for these months.</td></tr> }
+      </tbody></table>
+      @if (page.nextPageToken; as token) {
+        <button type="button" [disabled]="keywordLoading()" (click)="loadKeywords(token)">Next page</button>
+      }
+    }
+    </section>
+  }
+</div>

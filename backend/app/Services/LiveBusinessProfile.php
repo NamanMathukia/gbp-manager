@@ -11,6 +11,7 @@ final class LiveBusinessProfile
 {
     private const INFORMATION = 'https://mybusinessbusinessinformation.googleapis.com/v1/';
     private const INFORMATION_ALPHA = 'https://mybusinessbusinessinformation.googleapis.com/v1alpha/';
+    private const PERFORMANCE = 'https://businessprofileperformance.googleapis.com/v1/';
     private const MY_BUSINESS = 'https://mybusiness.googleapis.com/v4/';
     private const MASK = 'name,title,categories,storefrontAddress,phoneNumbers,websiteUri,profile';
     private ?string $token = null;
@@ -41,6 +42,38 @@ final class LiveBusinessProfile
     {
         return $this->mapLocation($this->request('GET', self::INFORMATION . $this->locationName($business),
             ['readMask' => self::MASK]));
+    }
+
+    public function performance(array $business, \DateTimeImmutable $start, \DateTimeImmutable $end): array
+    {
+        $metrics = [
+            'BUSINESS_IMPRESSIONS_DESKTOP_MAPS', 'BUSINESS_IMPRESSIONS_DESKTOP_SEARCH',
+            'BUSINESS_IMPRESSIONS_MOBILE_MAPS', 'BUSINESS_IMPRESSIONS_MOBILE_SEARCH',
+            'MESSAGING_CLICKS', 'BUSINESS_DIRECTION_REQUESTS', 'CALL_CLICKS', 'WEBSITE_CLICKS',
+            'BUSINESS_BOOKINGS', 'BUSINESS_FOOD_MENU_CLICKS',
+        ];
+        // Google expects repeated dailyMetrics keys without PHP array brackets.
+        $query = implode('&', array_map(static fn ($metric) => 'dailyMetrics=' . $metric, $metrics));
+        $range = [];
+        foreach (['start_date' => $start, 'end_date' => $end] as $key => $date) {
+            foreach (['year' => 'Y', 'month' => 'n', 'day' => 'j'] as $part => $format) {
+                $range["dailyRange.$key.$part"] = $date->format($format);
+            }
+        }
+        $url = self::PERFORMANCE . $this->locationName($business);
+        return $this->request('GET', $url . ':fetchMultiDailyMetricsTimeSeries?' . $query . '&' . http_build_query($range), []);
+    }
+
+    public function performanceKeywords(array $business, \DateTimeImmutable $start, \DateTimeImmutable $end, string $pageToken): array
+    {
+        $query = [
+            'monthlyRange.start_month.year' => $start->format('Y'), 'monthlyRange.start_month.month' => $start->format('n'),
+            'monthlyRange.end_month.year' => $end->format('Y'), 'monthlyRange.end_month.month' => $end->format('n'),
+            'pageSize' => 100,
+        ];
+        if ($pageToken !== '') $query['pageToken'] = $pageToken;
+        $url = self::PERFORMANCE . $this->locationName($business);
+        return $this->request('GET', $url . '/searchkeywords/impressions/monthly', $query);
     }
 
     public function editableProfile(array $business): array
@@ -372,8 +405,12 @@ final class LiveBusinessProfile
         $response = ($this->http ?? single_service('curlrequest'))->request($method, $url, $options);
         $status = $response->getStatusCode();
         if ($status >= 300) {
-            throw BusinessProfileImportFailure::fromGoogle($status, $response->getBody(),
-                (str_starts_with($url, self::INFORMATION) || str_starts_with($url, self::INFORMATION_ALPHA)) ? 'My Business Business Information API' : 'Google My Business API',
+            $api = match (true) {
+                str_starts_with($url, self::PERFORMANCE) => 'Business Profile Performance API',
+                str_starts_with($url, self::INFORMATION), str_starts_with($url, self::INFORMATION_ALPHA) => 'My Business Business Information API',
+                default => 'Google My Business API',
+            };
+            throw BusinessProfileImportFailure::fromGoogle($status, $response->getBody(), $api,
                 str_contains($url, '/localPosts'));
         }
         $responseBody = $response->getBody();

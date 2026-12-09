@@ -49,3 +49,7 @@ API paths below are relative to `/api/v1`. Workspace requests use the applicatio
 The **Live workspace session and import** and **Live workflows** folders contain the current Postman requests. The OAuth callback routes are browser-driven. Local PHPUnit tests cover session protection, workspace isolation, database behavior and Google request construction with mocked responses. Live operations still need end-to-end checks using an approved Google Cloud project and an authorized location.
 
 Profile and attribute changes are recorded as individual pending audit entries. After a manual or scheduled sync, a match against Google’s consumer-facing value can confirm the entry. Confirmed or rejected entries include `confirmed_at`. If Google’s edit-status endpoint is unavailable, the status stays pending.
+
+## Business performance
+
+`GET /businesses/{id}/performance?start=YYYY-MM-DD&end=YYYY-MM-DD` reads live daily Performance API values for a workspace location. Use `view=keywords` for monthly search impressions and `page_token` to continue pagination. Responses use `Cache-Control: no-store`.

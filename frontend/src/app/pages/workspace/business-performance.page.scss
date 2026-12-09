@@ -1,0 +1,32 @@
+.back-link {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.back-link:hover { text-decoration: underline; }
+.date-filter, .metric-picker { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.date-filter, .report-panel { padding: clamp(16px, 2vw, 26px); }
+.date-filter label, .metric-picker label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+.metric-picker { margin-bottom: 24px; }
+.metric-card { text-align: left; justify-content: start; }
+.metric-card[aria-pressed='true'] { background: var(--table-head); border-color: var(--accent); }
+.chart {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  min-height: 11rem;
+  padding-inline: 8px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  background: repeating-linear-gradient(to top, transparent 0, transparent calc(25% - 1px), var(--line) 25%);
+}
+.chart span { flex: 1 0 6px; min-width: 6px; background: #51725e; border-radius: 3px 3px 0 0; }
+details, table { margin-top: 16px; }
+summary { cursor: pointer; }
+.status-panel { border-left: 3px solid #647c6b; }
+.status-panel p { margin: 8px 0 16px; }
+@media (max-width: 560px) {
+  .date-filter label, .metric-picker label { flex: 1 1 130px; }
+  .performance-page .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

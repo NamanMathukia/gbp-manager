@@ -96,3 +96,7 @@ npm.cmd run build
 ```
 
 Import the [Postman collection](../postman/gbp-manager.postman_collection.json) and [local environment](../postman/local.postman_environment.json). Sign in through the browser, use that local session in Postman's cookie jar, and run the session request to populate the CSRF token before writes. Run live Google writes individually against an authorized test location.
+
+## Business performance
+
+Open **Businesses → a business location → Performance**. Enable the Business Profile Performance API in the Google Cloud project. Choose a date range and metric. Group by month and select a month in the values table to see daily figures. The latest daily report uses the newest date Google returns for that range. Search keywords cover the selected whole months. The page reads live data and does not run a scheduled report or retain an archive.

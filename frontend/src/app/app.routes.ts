@@ -12,6 +12,8 @@ export const routes: Routes = [
   { path: 'posts/google/:locationId/:googleId/edit', title: 'Edit post', canActivate: [requireSession], loadComponent: loadPostEditor },
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
   { path: 'login', loadComponent: () => import('./pages/auth/login.page').then(module => module.LoginPage) },
+  { path: 'businesses/:businessId/performance', title: 'Performance', canActivate: [requireSession],
+    loadComponent: () => import('./pages/workspace/business-performance.page').then(module => module.BusinessPerformancePage) },
   { path: 'businesses/:businessId/photos/upload', title: 'Upload photo', canActivate: [requireSession],
     loadComponent: () => import('./pages/workspace/business-photos/business-photo-upload.page').then(module => module.BusinessPhotoUploadPage) },
   { path: 'reviews/rules/new', title: 'Add reply rule', canActivate: [requireSession],

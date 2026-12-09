@@ -35,3 +35,9 @@ Local tests use fixture Google responses. Live verification requires an authoriz
 - Google has retired short-name edits. Map pin coordinates are enabled only when the API client is approved for location coordinate edits and `google.allowMapPinEdits` is set to true. Google may accept an API submission for review before it appears publicly.
 - The editor reads extended fields from Google, records attempted writes in Change History and updates the local business summary after readback. Apply current migrations with `php spark migrate` to enable per-field confirmation.
 - Attribute discovery uses the location resource alone for eligibility and follows Google pagination. Read errors are distinguished from rejected edits.
+
+## Business performance
+
+Business Detail includes live Performance charts, daily and monthly grouping, the latest daily snapshot, and monthly keyword impressions. Performance responses are kept in memory for the active view.
+
+- Performance distinguishes a disabled Google API from other request failures and links to the Cloud API library from the error state.

@@ -1071,6 +1071,37 @@
           }
         }
       ]
+    },
+    {
+      "name": "Business Performance",
+      "item": [
+        {
+          "name": "Daily performance and report",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/performance?start={{performanceStart}}&end={{performanceEnd}}"
+          }
+        },
+        {
+          "name": "Monthly keyword impressions",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/performance?start={{performanceStart}}&end={{performanceEnd}}&view=keywords"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "performanceStart",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "performanceEnd",
+      "value": "",
+      "type": "string"
     }
   ]
 }
