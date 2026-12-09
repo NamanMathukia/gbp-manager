@@ -40,6 +40,60 @@ final class LiveBusinessProfile
             ['readMask' => self::MASK]));
     }
 
+    public function editableProfile(array $business): array
+    {
+        return $this->request('GET', self::INFORMATION . $this->locationName($business), ['readMask' => ProfileFields::MASK]);
+    }
+
+    public function saveProfileFields(array $business, array $fields, array $current): array
+    {
+        [$body, $mask] = ProfileFields::patch($fields, $current, self::allowsMapPin());
+        $resource = $this->locationName($business);
+        $this->request('PATCH', self::INFORMATION . $resource, ['updateMask' => implode(',', $mask)], ['name' => $resource] + $body);
+        return $this->editableProfile($business);
+    }
+
+    public static function allowsMapPin(): bool
+    {
+        return filter_var(env('google.allowMapPinEdits', false), FILTER_VALIDATE_BOOL);
+    }
+
+    public function findCategories(string $term, string $region): array
+    {
+        return $this->request('GET', self::INFORMATION . 'categories', [
+            'regionCode' => ProfileFields::region($region), 'languageCode' => 'en',
+            'filter' => 'displayName=' . $term, 'view' => 'BASIC', 'pageSize' => 30,
+        ])['categories'] ?? [];
+    }
+
+    public function profileAttributes(array $business): array
+    {
+        $resource = $this->locationName($business);
+        $existing = $this->request('GET', self::INFORMATION . $resource . '/attributes', [])['attributes'] ?? [];
+        $query = ['parent' => $resource, 'pageSize' => 100];
+        $definitions = [];
+        $seen = [];
+        do {
+            $response = $this->request('GET', self::INFORMATION . 'attributes', $query);
+            array_push($definitions, ...($response['attributeMetadata'] ?? []));
+            $token = $response['nextPageToken'] ?? '';
+            if ($token !== '' && isset($seen[$token])) throw new RuntimeException('Google repeated an attribute page.');
+            $seen[$token] = true;
+            if ($token !== '') $query['pageToken'] = $token;
+        } while ($token !== '');
+
+        return ProfileAttributes::describe($definitions, $existing);
+    }
+
+    public function saveProfileAttributes(array $business, array $changes, array $current): array
+    {
+        [$attributes, $mask] = ProfileAttributes::patch($changes, $current);
+        $resource = $this->locationName($business) . '/attributes';
+        $this->request('PATCH', self::INFORMATION . $resource, ['attributeMask' => implode(',', $mask)],
+            ['name' => $resource, 'attributes' => $attributes]);
+        return $this->profileAttributes($business);
+    }
+
     public function patchLocation(array $business, array $fields): array
     {
         $mapping = ['location_name' => 'title', 'website_url' => 'websiteUri', 'phone_number' => 'phoneNumbers.primaryPhone',

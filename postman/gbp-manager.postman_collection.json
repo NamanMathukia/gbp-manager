@@ -658,6 +658,121 @@
               }
             }
           ]
+        },
+        {
+          "name": "Read business profile editor fields",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/profile-editor"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search Google business categories",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/profile-categories?region=IN&q=Safety"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update an authorized location opening date",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/profile-editor",
+            "description": "Run only on an authorized test location. This updates the live Google profile.",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{workspaceCsrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"openingDate\": \"2021-04\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read applicable Google profile attributes",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/profile-attributes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update an authorized location WhatsApp link",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/profile-attributes",
+            "description": "Run only on an authorized test location. This updates the live Google profile.",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{workspaceCsrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url_whatsapp\": \"{{profileWhatsAppUrl}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },

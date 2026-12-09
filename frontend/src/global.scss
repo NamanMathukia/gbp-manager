@@ -203,3 +203,10 @@ dialog .checkbox { display: flex; align-items: center; gap: 8px; }
 .workflow-form label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
 .workflow-form .choice { display: flex; align-items: center; gap: 8px; }
 .workflow-form .choice input { width: 16px; min-height: 16px; }
+
+.profile-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 22px 12px; }
+.profile-editor .profile-fields { border: 0; margin: 0; min-width: 0; }
+.profile-editor fieldset { display: grid; gap: 12px; min-width: 0; }
+.profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 12px; }
+.profile-item { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.profile-item label { flex: 1 1 12rem; }

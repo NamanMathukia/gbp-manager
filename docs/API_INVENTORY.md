@@ -17,6 +17,9 @@ API paths below are relative to `/api/v1`. Workspace requests use the applicatio
 | POST | `/accounts/:id/import` | Discover and import locations from Google |
 | GET | `/businesses`, `/businesses/:id` | List and inspect authorized locations |
 | PUT | `/businesses/:id` | Update name, phone, website or description on Google using a field mask |
+| GET, PUT | `/businesses/:id/profile-editor` | Read live profile fields or patch a changed section |
+| GET | `/businesses/:id/profile-categories` | Search Google's category catalog by country and name |
+| GET, PUT | `/businesses/:id/profile-attributes` | Read Google-supported attributes or write the selected attributes |
 | POST | `/businesses/:id/sync` | Pull the current Google profile and record the result |
 | GET | `/businesses/:id/sync-status` | Read sync status and errors |
 | GET | `/businesses/:id/google-updates` | Inspect suggested Google changes and pending fields |

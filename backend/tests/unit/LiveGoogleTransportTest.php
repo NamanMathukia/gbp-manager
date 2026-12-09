@@ -65,6 +65,26 @@ final class LiveGoogleTransportTest extends CIUnitTestCase
         }
     }
 
+    public function testAttributeMetadataUsesLocationWithoutIncompatibleParameters(): void
+    {
+        $http = $this->createMock(CURLRequest::class);
+        $calls = [];
+        $http->expects(self::exactly(3))->method('request')->willReturnCallback(
+            static function ($method, $url, $options) use (&$calls) {
+                $calls[] = [$method, $url, $options['query']];
+                return single_service('response')->setJSON(match (count($calls)) {
+                    1 => ['attributes' => [['name' => 'attributes/has_parking', 'values' => [true]]]],
+                    2 => ['nextPageToken' => 'second', 'attributeMetadata' => []],
+                    default => ['attributeMetadata' => [['parent' => 'attributes/has_parking', 'valueType' => 'BOOL']]],
+                });
+            }
+        );
+        $rows = $this->client($http)->profileAttributes($this->business());
+        self::assertSame(['parent' => 'locations/123', 'pageSize' => 100], $calls[1][2]);
+        self::assertSame($calls[1][2] + ['pageToken' => 'second'], $calls[2][2]);
+        self::assertTrue($rows[0]['value']);
+    }
+
     private function client(CURLRequest $http): LiveBusinessProfile
     {
         config('Encryption')->key = random_bytes(32);

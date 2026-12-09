@@ -1,3 +1,4 @@
+import { ProfileEditorComponent } from './profile-editor/profile-editor.component';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
@@ -15,7 +16,7 @@ interface ConnectedAccount {
 }
 
 @Component({
-  imports: [DatePipe, RouterLink, FormsModule],
+  imports: [DatePipe, RouterLink, FormsModule, ProfileEditorComponent],
   templateUrl: './live-workspace.page.html',
 })
 export class LiveWorkspacePage {
@@ -32,6 +33,7 @@ export class LiveWorkspacePage {
   policies: ReviewReplyPolicy[] = [];
   automaticAvailable = false;
   automaticConsent: Record<number, boolean> = {};
+  showProfileEditor = false;
   profileDraft: { location_name: string; website_url: string; profile_description: string; phone_number: string } | null = null;
   replyDrafts: Record<number, string> = {};
   postDraft = { summary: '', time: '', photo: '', action: 'NONE', actionUrl: '' };
@@ -63,6 +65,7 @@ export class LiveWorkspacePage {
         this.busy.set(true);
         this.business.set(null);
         this.profileDraft = null;
+        this.showProfileEditor = false;
         this.googleUpdates.set(null);
         this.showPosts = false;
         const id = Number(params.get('location'));
@@ -111,6 +114,10 @@ export class LiveWorkspacePage {
     })));
   }
 
+  reloadProfileSummary(id: number) {
+    this.perform(() => this.api.getBusinessDetail(id).pipe(tap(result => this.business.set(result.data.business))));
+  }
+
   editProfile(location: BusinessItem) {
     this.profileDraft = { location_name: location.location_name, website_url: location.website_url ?? '',
       profile_description: location.profile_description ?? '', phone_number: location.phone_number ?? '' };
@@ -141,6 +148,7 @@ export class LiveWorkspacePage {
   reviewGoogleUpdates(location: BusinessItem) {
     const changes = this.googleUpdates()?.changes;
     if (!changes) return;
+    this.showProfileEditor = false;
     this.editProfile({ ...location, ...changes });
   }
 

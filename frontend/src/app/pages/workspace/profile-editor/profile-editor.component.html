@@ -1,0 +1,234 @@
+<section class="panel profile-editor" aria-labelledby="profile-editor-title">
+  <div class="panel-heading">
+    <div><h2 id="profile-editor-title">Business information</h2><p>Manage the details customers see on Google.</p></div>
+    <button type="button" (click)="closed.emit()" [disabled]="busy()">Close editor</button>
+  </div>
+  <nav class="profile-tabs" aria-label="Profile sections">
+    @for (tab of tabs; track tab) {
+      <button type="button" [class.primary]="activeTab === tab" [attr.aria-pressed]="activeTab === tab"
+        [disabled]="busy()" (click)="setTab(tab)">{{ tab }}</button>
+    }
+  </nav>
+  @if (busy()) { <p class="inset" role="status">Working with Google…</p> }
+  @if (error()) { <p class="inset" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="inset" role="status">{{ notice() }}</p> }
+  @if (live?.metadata?.hasPendingEdits) { <p class="inset">Google reports pending profile edits.</p> }
+  @if (draft; as d) {
+    <fieldset class="workflow-form profile-fields" [disabled]="busy()">
+      @switch (activeTab) {
+        @case ('About') {
+          <label>Business name <input maxlength="255" [(ngModel)]="d.title"></label>
+          <label>Description <textarea rows="4" maxlength="750" [(ngModel)]="d.description"></textarea></label>
+          <label>Opening date <input placeholder="YYYY-MM or YYYY-MM-DD" maxlength="10" [(ngModel)]="d.openingDate"></label>
+          <fieldset>
+            <legend>Business category</legend>
+            <p>{{ categoryLabels.get(d.categories.primaryCategory) || 'Choose a primary category.' }}</p>
+            <div class="profile-grid">
+              <label>Country code <input maxlength="2" [(ngModel)]="country"></label>
+              <label>Category search <input [(ngModel)]="categorySearch" maxlength="80"></label>
+            </div>
+            <div class="actions"><button type="button" (click)="searchCategories()" [disabled]="categorySearch.trim().length < 2 || country.trim().length !== 2">Find categories</button></div>
+            @for (category of categoryResults; track category.name) {
+              <div class="profile-item">
+                <span>{{ category.displayName }}</span>
+                <div class="actions compact">
+                  <button type="button" (click)="setPrimary(d, category.name)">Make primary</button>
+                  <button type="button" [disabled]="d.categories.primaryCategory === category.name || d.categories.additionalCategories.includes(category.name) || d.categories.additionalCategories.length >= 9"
+                    (click)="d.categories.additionalCategories.push(category.name)">Add secondary</button>
+                </div>
+              </div>
+            }
+            @for (category of d.categories.additionalCategories; track category; let index = $index) {
+              <div class="profile-item"><span>{{ categoryLabels.get(category) || category }}</span><button type="button" (click)="d.categories.additionalCategories.splice(index, 1)">Remove</button></div>
+            }
+          </fieldset>
+        }
+        @case ('Contact') {
+          <label>Primary phone number <input type="tel" maxlength="64" [(ngModel)]="d.phoneNumbers.primaryPhone"></label>
+          @for (phone of d.phoneNumbers.additionalPhones; track $index; let index = $index) {
+            <div class="profile-item"><label>Additional phone <input type="tel" maxlength="64" [(ngModel)]="d.phoneNumbers.additionalPhones[index]"></label><button type="button" (click)="d.phoneNumbers.additionalPhones.splice(index, 1)">Remove</button></div>
+          }
+          <div class="actions"><button type="button" [disabled]="d.phoneNumbers.additionalPhones.length >= 2" (click)="d.phoneNumbers.additionalPhones.push('')">Add phone</button></div>
+          <label>Website <input type="url" maxlength="512" [(ngModel)]="d.websiteUri"></label>
+        }
+        @case ('Location') {
+          <fieldset>
+            <legend>Business location</legend>
+            @if (d.storefrontAddress; as address) {
+              <div class="profile-grid">
+                <label>Country code <input maxlength="2" [(ngModel)]="address.regionCode"></label>
+                <label>State or region <input [(ngModel)]="address.administrativeArea"></label>
+                <label>City <input [(ngModel)]="address.locality"></label>
+                <label>District <input [(ngModel)]="address.sublocality"></label>
+                <label>Postal code <input [(ngModel)]="address.postalCode"></label>
+              </div>
+              @for (line of address.addressLines; track $index; let index = $index) {
+                <div class="profile-item"><label>Address line {{ index + 1 }} <input [(ngModel)]="address.addressLines[index]"></label><button type="button" (click)="address.addressLines.splice(index, 1)">Remove</button></div>
+              }
+              <div class="actions"><button type="button" [disabled]="address.addressLines.length >= 5" (click)="address.addressLines.push('')">Add address line</button>
+                <button type="button" (click)="d.storefrontAddress = null">Remove storefront address</button></div>
+            } @else {
+              <div class="actions"><button type="button" (click)="addAddress(d)">Add storefront address</button></div>
+            }
+            @if (live?.metadata?.mapsUri; as mapsUri) {
+              @if (mapsUri.startsWith('https://')) { <a class="text-link" [href]="mapsUri" target="_blank" rel="noopener noreferrer">View location on Google Maps</a> }
+            }
+            @if (mapPinEditable) {
+              @if (d.latlng; as pin) {
+                <div class="profile-grid">
+                  <label>Latitude <input type="number" step="any" min="-90" max="90" [(ngModel)]="pin.latitude"></label>
+                  <label>Longitude <input type="number" step="any" min="-180" max="180" [(ngModel)]="pin.longitude"></label>
+                </div>
+              } @else {
+                <div class="actions"><button type="button" (click)="d.latlng = { latitude: null, longitude: null }">Set map pin coordinates</button></div>
+              }
+            } @else { <p>Changing the map pin through this app requires Google approval for the API client.</p> }
+            <p>Google no longer allows creating or editing business short names.</p>
+          </fieldset>
+          <fieldset>
+            <legend>Service area</legend>
+            @if (d.serviceArea; as serviceArea) {
+              <label>Service location
+                <select [(ngModel)]="serviceArea.businessType">
+                  <option value="CUSTOMER_AND_BUSINESS_LOCATION">Business address and customer locations</option>
+                  <option value="CUSTOMER_LOCATION_ONLY">Customer locations only</option>
+                </select>
+              </label>
+              @if (serviceArea.businessType === 'CUSTOMER_LOCATION_ONLY') {
+                <label>Country code <input maxlength="2" [(ngModel)]="serviceArea.regionCode"></label>
+                <p>Saving will remove the storefront address from the profile.</p>
+              }
+              @for (place of serviceArea.places.placeInfos; track $index; let index = $index) {
+                <div class="profile-grid">
+                  <label>Area name <input [(ngModel)]="place.placeName"></label>
+                  <label>Google Place ID <input [(ngModel)]="place.placeId"></label>
+                </div>
+                <div class="actions"><button type="button" (click)="serviceArea.places.placeInfos.splice(index, 1)">Remove area</button></div>
+              }
+              <div class="actions"><button type="button" [disabled]="serviceArea.places.placeInfos.length >= 20" (click)="serviceArea.places.placeInfos.push({ placeName: '', placeId: '' })">Add area</button>
+                <button type="button" (click)="d.serviceArea = null">Clear service area</button></div>
+            } @else {
+              <div class="actions"><button type="button" (click)="d.serviceArea = { businessType: 'CUSTOMER_AND_BUSINESS_LOCATION', regionCode: country, places: { placeInfos: [] } }">Add service area</button></div>
+            }
+          </fieldset>
+        }
+        @case ('Hours') {
+          <label>Opening status
+            <select [(ngModel)]="d.status">
+              <option value="OPEN" [disabled]="live?.openInfo?.status === 'CLOSED_PERMANENTLY' && !live?.openInfo?.canReopen">Open</option>
+              <option value="CLOSED_TEMPORARILY">Temporarily closed</option>
+              <option value="CLOSED_PERMANENTLY">Permanently closed</option>
+            </select>
+          </label>
+          <fieldset><legend>Regular hours</legend><ng-container *ngTemplateOutlet="periodsEditor; context: { $implicit: d.regularHours }"></ng-container></fieldset>
+          <fieldset>
+            <legend>Special hours</legend>
+            @for (row of d.specialHours; track $index; let index = $index) {
+              <div class="profile-grid">
+                <label>Date <input type="date" [(ngModel)]="row.startDate"></label>
+                <label class="choice"><input type="checkbox" [(ngModel)]="row.closed">Closed all day</label>
+                @if (!row.closed) {
+                  <label>Opens <input maxlength="5" placeholder="09:00" [(ngModel)]="row.openTime"></label>
+                  <label>Closes <input maxlength="5" placeholder="17:00" [(ngModel)]="row.closeTime"></label>
+                  <label>End date for overnight hours <input type="date" [(ngModel)]="row.endDate"></label>
+                }
+              </div>
+              <div class="actions"><button type="button" (click)="d.specialHours.splice(index, 1)">Remove exception</button></div>
+            }
+            <div class="actions"><button type="button" (click)="addSpecial(d)">Add special hours</button></div>
+          </fieldset>
+          <fieldset>
+            <legend>Additional hours</legend>
+            @for (row of d.moreHours; track $index; let index = $index) {
+              <label>Hours type
+                <select [(ngModel)]="row.hoursTypeId">
+                  @for (type of moreHoursTypes; track type.hoursTypeId) {
+                    <option [value]="type.hoursTypeId">{{ type.localizedDisplayName || type.displayName || type.hoursTypeId }}</option>
+                  }
+                </select>
+              </label>
+              <ng-container *ngTemplateOutlet="periodsEditor; context: { $implicit: row.periods }"></ng-container>
+              <div class="actions"><button type="button" (click)="d.moreHours.splice(index, 1)">Remove hours type</button></div>
+            }
+            @if (moreHoursTypes.length) {
+              <div class="actions"><button type="button" [disabled]="d.moreHours.length >= moreHoursTypes.length" (click)="addMore(d)">Add hours type</button></div>
+            } @else { <p>Google did not return additional hours types for these categories.</p> }
+          </fieldset>
+        }
+      }
+      @if (activeTab !== 'More') { <div class="actions"><button class="primary" type="button" (click)="saveFields()">Save {{ activeTab }} changes</button></div> }
+    </fieldset>
+    @if (activeTab === 'Contact' || activeTab === 'More') {
+      <fieldset class="workflow-form profile-fields" [disabled]="busy()">
+        <legend>{{ activeTab === 'Contact' ? 'Chat' : 'Business attributes' }}</legend>
+        @if (attributeRows) {
+          @for (group of attributeGroups; track group) {
+            <fieldset>
+              <legend>{{ group }}</legend>
+              @for (attribute of visibleAttributes; track attribute.id) {
+                @if (attribute.group === group) {
+                  @switch (attribute.type) {
+                    @case ('BOOL') {
+                      <label>{{ attribute.label }}
+                        <select [(ngModel)]="attributeDraft[attribute.id]">
+                          <option [ngValue]="null">Unset</option><option [ngValue]="true">Yes</option><option [ngValue]="false">No</option>
+                        </select>
+                      </label>
+                    }
+                    @case ('URI') {
+                      <label>{{ attribute.label }} <input maxlength="512" [(ngModel)]="attributeDraft[attribute.id]" [placeholder]="attribute.id === 'url_text_messaging' ? 'sms:+1234567890' : 'https://'"></label>
+                    }
+                    @case ('ENUM') {
+                      <label>{{ attribute.label }}
+                        @if (attribute.repeatable) {
+                          <select multiple [(ngModel)]="attributeDraft[attribute.id]">
+                            @for (option of attribute.options; track option.value) { <option [ngValue]="option.value">{{ option.displayName }}</option> }
+                          </select>
+                        } @else {
+                          <select [(ngModel)]="attributeDraft[attribute.id]">
+                            <option [ngValue]="null">Unset</option>
+                            @for (option of attribute.options; track option.value) { <option [ngValue]="option.value">{{ option.displayName }}</option> }
+                          </select>
+                        }
+                      </label>
+                    }
+                    @case ('REPEATED_ENUM') {
+                      <fieldset>
+                        <legend>{{ attribute.label }}</legend>
+                        @for (option of attribute.options; track option.value) {
+                          <label>{{ option.displayName }}
+                            <select [ngModel]="enumState(attribute.id, option.value)" (ngModelChange)="setEnumState(attribute.id, option.value, $event)">
+                              <option value="">Unset</option><option value="yes">Yes</option><option value="no">No</option>
+                            </select>
+                          </label>
+                        }
+                      </fieldset>
+                    }
+                  }
+                }
+              }
+            </fieldset>
+          } @empty { <p>Google did not return editable {{ activeTab === 'Contact' ? 'chat options' : 'attributes' }} for this profile.</p> }
+          @if (visibleAttributes.length) { <div class="actions"><button type="button" class="primary" (click)="saveAttributes()">Save {{ activeTab === 'Contact' ? 'chat' : 'attributes' }}</button></div> }
+        } @else {
+          <div class="actions"><button type="button" (click)="loadAttributes()">Load {{ activeTab === 'Contact' ? 'chat options' : 'attributes' }}</button></div>
+        }
+      </fieldset>
+    }
+  } @else if (!busy()) {
+    <div class="workflow-form"><div class="actions"><button type="button" (click)="reload()">Retry loading profile</button></div></div>
+  }
+</section>
+
+<ng-template #periodsEditor let-periods>
+  @for (period of periods; track $index; let index = $index) {
+    <div class="profile-grid">
+      <label>Opening day <select [(ngModel)]="period.openDay">@for (day of days; track day) { <option>{{ day }}</option> }</select></label>
+      <label>Opens <input maxlength="5" placeholder="09:00" [(ngModel)]="period.openTime"></label>
+      <label>Closing day <select [(ngModel)]="period.closeDay">@for (day of days; track day) { <option>{{ day }}</option> }</select></label>
+      <label>Closes <input maxlength="5" placeholder="17:00" [(ngModel)]="period.closeTime"></label>
+    </div>
+    <div class="actions"><button type="button" (click)="periods.splice(index, 1)">Remove period</button></div>
+  }
+  <div class="actions"><button type="button" (click)="addPeriod(periods)">Add time period</button></div>
+</ng-template>

@@ -28,6 +28,11 @@ $routes->group('api/v1', static function (RouteCollection $routes): void {
 
     // Businesses & In-Page Synchronization
     $routes->get('businesses', 'Api\V1\Businesses::index', ['filter' => 'workspace']);
+    $routes->get('businesses/(:num)/profile-editor', 'Api\V1\ProfileEditor::show/$1', ['filter' => 'workspace']);
+    $routes->put('businesses/(:num)/profile-editor', 'Api\V1\ProfileEditor::save/$1', ['filter' => 'workspace']);
+    $routes->get('businesses/(:num)/profile-categories', 'Api\V1\ProfileEditor::categories/$1', ['filter' => 'workspace']);
+    $routes->get('businesses/(:num)/profile-attributes', 'Api\V1\ProfileEditor::attributes/$1', ['filter' => 'workspace']);
+    $routes->put('businesses/(:num)/profile-attributes', 'Api\V1\ProfileEditor::saveAttributes/$1', ['filter' => 'workspace']);
     $routes->get('businesses/(:num)', 'Api\V1\Businesses::show/$1', ['filter' => 'workspace']);
     $routes->put('businesses/(:num)', 'Api\V1\Businesses::update/$1', ['filter' => 'workspace']);
     $routes->post('businesses/(:num)/sync', 'Api\V1\Businesses::sync/$1', ['filter' => 'workspace']);
