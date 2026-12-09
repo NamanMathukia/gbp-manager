@@ -5,7 +5,7 @@
 - Google sign-in, workspace isolation, account authorization, and location import.
 - Profile edits, scheduled pulls, manual sync, and Google-suggested changes.
 - Review import, manual replies, and workspace-specific fixed-template and AI reply policies.
-- Post drafting, scheduling, and publishing with per-location results.
+- Posts has a dedicated sidebar page and separate screens for creating and editing posts. It lists Google posts by location, supports Google edits and deletion, and composes Updates, Events and Offers with file attachments and per-location publication results.
 - Workspace settings and change history with CSV export.
 
 Live Google imports and writes still need verification after API access is granted. Scheduled jobs require an external scheduler. See the [local setup guide](HOW_TO_USE.md) and [API inventory](API_INVENTORY.md).

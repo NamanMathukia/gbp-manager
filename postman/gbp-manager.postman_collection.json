@@ -402,6 +402,138 @@
           ]
         },
         {
+          "name": "Google Posts",
+          "item": [
+            {
+              "name": "List Google posts for a location",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/posts"
+              }
+            },
+            {
+              "name": "Upload post attachment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-Token",
+                    "value": "{{workspaceCsrf}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/post-media",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Attachment uploaded\", () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) pm.environment.set(\"postMediaKey\", pm.response.json().data.key);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create Offer draft with attachment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF-Token",
+                    "value": "{{workspaceCsrf}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"topic_type\": \"OFFER\",\n  \"summary\": \"{{livePostText}}\",\n  \"business_ids\": [\n    \"{{liveBusinessId}}\"\n  ],\n  \"event_title\": \"Test offer\",\n  \"event_start\": \"2030-01-01\",\n  \"event_end\": \"2030-01-02\",\n  \"coupon_code\": \"TEST\",\n  \"media_key\": \"{{postMediaKey}}\"\n}"
+                }
+              }
+            },
+            {
+              "name": "Edit an unpublished Event",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-CSRF-Token",
+                    "value": "{{workspaceCsrf}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/posts/{{livePostId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"topic_type\": \"EVENT\",\n  \"summary\": \"{{livePostText}}\",\n  \"business_ids\": [\n    \"{{liveBusinessId}}\"\n  ],\n  \"scheduled_at\": null,\n  \"event_title\": \"Test event\",\n  \"event_start\": \"2030-01-01\",\n  \"event_end\": \"2030-01-01\"\n}"
+                }
+              }
+            },
+            {
+              "name": "Get one Google post",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/posts/{{googlePostId}}"
+              }
+            },
+            {
+              "name": "Edit Google post text",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-CSRF-Token",
+                    "value": "{{workspaceCsrf}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/posts/{{googlePostId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"summary\": \"{{livePostText}}\",\n  \"fields\": [\n    \"summary\"\n  ]\n}"
+                }
+              }
+            },
+            {
+              "name": "Delete a Google post",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-CSRF-Token",
+                    "value": "{{workspaceCsrf}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/posts/{{googlePostId}}"
+              }
+            }
+          ]
+        },
+        {
           "name": "Get workspace posts",
           "request": {
             "method": "GET",

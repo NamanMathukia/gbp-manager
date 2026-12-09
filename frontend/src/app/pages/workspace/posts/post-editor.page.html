@@ -1,0 +1,73 @@
+<section class="page">
+  @if (error()) { <p class="notice" role="alert">{{ error() }}</p> }
+  <section class="panel">
+    <div class="panel-heading">
+      <h2>{{ editingGoogle ? 'Edit Google post' : editingLocal ? 'Edit unpublished post' : 'Compose post' }}</h2>
+      <button type="button" (click)="cancelEdit()" [disabled]="busy()">Back to Posts</button>
+    </div>
+    @if (busy() && !ready()) { <div class="post-row" role="status">Loading post editor...</div> }
+    @if (ready()) {
+      <form class="workflow-form" (ngSubmit)="save()" #composer="ngForm">
+        <label>Post type
+          <select name="type" [(ngModel)]="draft.topic_type" [disabled]="!!editingGoogle || busy()">
+            <option value="STANDARD">Update</option><option value="EVENT">Event</option><option value="OFFER">Offer</option>
+            @if (editingGoogle && draft.topic_type === 'ALERT') { <option value="ALERT">Alert</option> }
+          </select>
+        </label>
+        <label>Post text
+          <textarea name="summary" rows="4" maxlength="1500" [(ngModel)]="draft.summary"
+            [required]="draft.topic_type === 'STANDARD' || draft.topic_type === 'ALERT'"></textarea>
+        </label>
+        @if (draft.topic_type === 'EVENT' || draft.topic_type === 'OFFER') {
+          <label>{{ draft.topic_type === 'OFFER' ? 'Offer title' : 'Event title' }}
+            <input name="eventTitle" required maxlength="100" [(ngModel)]="draft.event_title">
+          </label>
+          <label class="choice"><input type="checkbox" [checked]="eventTimes" (change)="setEventTimes($any($event.target).checked)"> Include times in the location's time zone</label>
+          <label>Starts <input [type]="eventTimes ? 'datetime-local' : 'date'" name="start" required [(ngModel)]="draft.event_start"></label>
+          <label>Ends <input [type]="eventTimes ? 'datetime-local' : 'date'" name="end" required [(ngModel)]="draft.event_end"></label>
+        }
+        @if (draft.topic_type === 'OFFER') {
+          <label>Coupon code <input name="coupon" [(ngModel)]="draft.coupon_code"></label>
+          <label>Redemption link <input name="redeem" type="url" [(ngModel)]="draft.redeem_url"></label>
+          <label>Terms and conditions <textarea name="terms" rows="3" [(ngModel)]="draft.terms"></textarea></label>
+        } @else {
+          <label>Action button
+            <select name="action" [(ngModel)]="draft.call_to_action_type">
+              @for (id of actionIds; track id) { <option [value]="id">{{ actions[id] }}</option> }
+            </select>
+          </label>
+          @if (draft.call_to_action_type !== 'NONE' && draft.call_to_action_type !== 'CALL') {
+            <label>Action link <input name="actionUrl" type="url" required [(ngModel)]="draft.call_to_action_url"></label>
+          }
+        }
+        @if (draft.topic_type !== 'ALERT') {
+          <label>Photo or video
+            <input type="file" accept="image/jpeg,image/png,video/mp4" (change)="chooseFile($event)" [disabled]="busy()">
+            <small>JPEG or PNG from 10 KB to 5 MB, at least 250 by 250 pixels. MP4 up to 30 MB.</small>
+          </label>
+          @if (hasAttachment && !attachment) {
+            <label class="choice"><input type="checkbox" name="remove" [(ngModel)]="removeAttachment"> Remove existing media</label>
+          }
+        }
+        @if (!editingGoogle) {
+          <fieldset>
+            <legend>Publish to</legend>
+            @for (location of locations(); track location.id) {
+              <label class="choice"><input type="checkbox" [checked]="selected.has(+location.id)"
+                (change)="selectLocation(+location.id, $any($event.target).checked)"> {{ location.location_name }}</label>
+            }
+          </fieldset>
+          <label>Schedule (optional, your local time)
+            <input name="schedule" type="datetime-local" [(ngModel)]="draft.schedule">
+          </label>
+        }
+        <div class="actions">
+          <button type="submit" class="primary" [disabled]="composer.invalid || busy() || (!editingGoogle && !selected.size)">
+            {{ editingGoogle ? 'Save to Google' : draft.schedule ? 'Save schedule' : 'Save draft' }}
+          </button>
+          <button type="button" (click)="cancelEdit()" [disabled]="busy()">Cancel</button>
+        </div>
+      </form>
+    }
+  </section>
+</section>

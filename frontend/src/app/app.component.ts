@@ -7,7 +7,7 @@ import { WorkspaceSession } from './services/workspace-session';
 import { addIcons } from 'ionicons';
 import {
   addOutline, businessOutline, chevronForwardOutline, downloadOutline, gridOutline,
-  menuOutline, personAddOutline, searchOutline, settingsOutline, starOutline,
+  documentTextOutline, menuOutline, personAddOutline, searchOutline, settingsOutline, starOutline,
   syncOutline, timeOutline,
 } from 'ionicons/icons';
 
@@ -15,6 +15,7 @@ export const navigation = [
   { label: 'Dashboard', title: 'Dashboard', path: 'dashboard', icon: 'grid-outline' },
   { label: 'Businesses', title: 'Business Locations', path: 'businesses', icon: 'business-outline' },
   { label: 'Reviews', title: 'Reviews', path: 'reviews', icon: 'star-outline' },
+  { label: 'Posts', title: 'Posts', path: 'posts', icon: 'document-text-outline' },
   { label: 'Change History', title: 'Change History', path: 'change-history', icon: 'time-outline' },
   { label: 'Google Accounts', title: 'Google Accounts', path: 'google-accounts', icon: 'person-add-outline' },
   { label: 'Settings', title: 'Settings', path: 'settings', icon: 'settings-outline' },
@@ -42,13 +43,13 @@ export class AppComponent {
       }
     });
     addIcons({ addOutline, businessOutline, chevronForwardOutline, downloadOutline, gridOutline,
-      menuOutline, personAddOutline, searchOutline, settingsOutline, starOutline, syncOutline, timeOutline });
+      documentTextOutline, menuOutline, personAddOutline, searchOutline, settingsOutline, starOutline, syncOutline, timeOutline });
   }
 
   get title() {
     const path = this.router.url.split(/[/?#]/)[1];
     if (path === 'login') return 'Sign in';
-    return navigation.find(item => item.path === path)?.title ?? 'Dashboard';
+    return this.router.routerState.snapshot.root.firstChild?.title ?? navigation.find(item => item.path === path)?.title ?? 'Dashboard';
   }
 
   signOut() {

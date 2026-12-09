@@ -1,0 +1,80 @@
+<section class="page">
+  @if (error()) { <p class="notice" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Business posts</h2><p>Publish updates, events, and offers to your Google Business Profiles.</p></div>
+      <button type="button" class="primary" [routerLink]="['/posts', 'new']" [queryParams]="{ location: locationId }" [disabled]="busy() || !locations().length">New post</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Posts on Google</h2><p>View and manage posts for a business location.</p></div>
+      <div class="actions">
+        <select aria-label="Business location" [(ngModel)]="locationId" (ngModelChange)="changeLocation()" [disabled]="busy()">
+          @if (!locations().length) { <option [ngValue]="0">No locations</option> }
+          @for (location of locations(); track location.id) { <option [ngValue]="+location.id">{{ location.location_name }}</option> }
+        </select>
+        <button type="button" (click)="loadGoogle()" [disabled]="busy() || !locationId">Refresh</button>
+      </div>
+    </div>
+    @for (post of googlePosts(); track post.name) {
+      <article class="post-row">
+        <div>
+          <p>{{ types[post.topicType] || post.topicType }} @if (post.state) { &middot; {{ post.state }} }
+            @if (post.createTime) { &middot; {{ post.createTime | date:'mediumDate' }} }
+          </p>
+          @if (post.event) {
+            <strong>{{ post.event.title }}</strong>
+            <p>{{ eventDates(post.event) }}</p>
+          }
+          @if (post.offer?.couponCode) { <p>Coupon code {{ post.offer.couponCode }}</p> }
+          @if (post.offer?.termsConditions) { <p>{{ post.offer.termsConditions }}</p> }
+          @if (post.summary) { <p>{{ post.summary }}</p> }
+          @for (media of post.media ?? []; track $index) {
+            @if (media.mediaFormat === 'VIDEO' && media.googleUrl) {
+              <video [src]="media.googleUrl" controls preload="none" width="180"></video>
+            } @else if (media.thumbnailUrl || media.googleUrl) {
+              <img [src]="media.thumbnailUrl || media.googleUrl" alt="Post attachment" loading="lazy" width="180">
+            }
+          }
+          @if (post.searchUrl) { <a [href]="post.searchUrl" target="_blank" rel="noopener noreferrer">View on Google</a> }
+        </div>
+        <div class="actions compact">
+          <button type="button" [routerLink]="['/posts', 'google', locationId, googlePostId(post), 'edit']" [queryParams]="{ location: locationId }" [disabled]="busy()">Edit</button>
+          <button type="button" (click)="deleteGoogle(post)" [disabled]="busy()">Delete</button>
+        </div>
+      </article>
+    } @empty {
+      @if (!busy() && !error()) { <div class="post-row">{{ locationId ? 'No posts found on Google for this location.' : 'Import a location in Google Accounts to view its posts.' }}</div> }
+    }
+    @if (nextPageToken) {
+      <div class="post-row"><button type="button" (click)="loadGoogle(true)" [disabled]="busy()">Load more</button></div>
+    }
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading"><h2>Drafts and publication activity</h2></div>
+    @for (post of drafts; track post.id) {
+      <article class="post-row">
+        <div>
+          <strong>{{ post.summary || 'Untitled post' }}</strong>
+          <p>{{ post.status }} @if (post.scheduled_at) { &middot; {{ post.scheduled_at.replace(' ', 'T') + 'Z' | date:'medium' }} }</p>
+          @for (target of post.destinations ?? []; track target.id) {
+            <p>{{ target.location_name }} &middot; {{ target.status }} @if (target.error_message) { &middot; {{ target.error_message }} }</p>
+          }
+        </div>
+        @if (post.status === 'draft' || post.status === 'scheduled') {
+          <div class="actions compact">
+            <button type="button" [routerLink]="['/posts', 'drafts', post.id, 'edit']" [queryParams]="{ location: locationId }" [disabled]="busy()">Edit</button>
+            <button type="button" (click)="publish(post.id)" [disabled]="busy()">Publish now</button>
+            <button type="button" (click)="deleteDraft(post.id)" [disabled]="busy()">Delete</button>
+          </div>
+        }
+      </article>
+    } @empty {
+      @if (!busy()) { <div class="post-row">No drafts or scheduled posts.</div> }
+    }
+  </section>
+</section>

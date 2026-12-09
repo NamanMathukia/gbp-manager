@@ -27,6 +27,13 @@ API paths below are relative to `/api/v1`. Workspace requests use the applicatio
 | GET | `/reviews` | List workspace reviews, optionally filtered by location, rating or reply status |
 | POST | `/reviews/:id/reply` | Publish a manually submitted reply |
 | POST | `/reviews/automate-test` | Preview a draft for an owned review rated 4 or 5 stars |
+| GET | `/businesses/:id/posts` | Fetch a page of live posts from Google. Pass `page_token` to continue |
+| GET | `/businesses/:id/posts/:postId` | Fetch the current Google post for the editor |
+| PUT | `/businesses/:id/posts/:postId` | Edit a Google post. Supply the content and `fields` to update |
+| DELETE | `/businesses/:id/posts/:postId` | Delete the post from the selected Google location |
+| POST | `/post-media` | Upload a multipart `file` and use its returned `key` as `media_key` |
+| GET | `/post-media/:key` | Serve an attachment to Google using its public capability URL |
+| PUT | `/posts/:id` | Update an unpublished draft or scheduled post |
 | GET | `/posts` | List workspace posts with per-location publication status |
 | POST | `/posts` | Save a multi-location draft or schedule it using ISO 8601 |
 | DELETE | `/posts/:id` | Cancel an unpublished draft or scheduled post |

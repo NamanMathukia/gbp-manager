@@ -178,21 +178,46 @@ final class LiveBusinessProfile
 
     public function publish(array $business, array $post): string
     {
-        $body = ['languageCode' => 'en', 'summary' => $post['summary'], 'topicType' => 'STANDARD'];
-        if ($post['media_type'] === 'PHOTO') {
-            $body['media'] = [['mediaFormat' => 'PHOTO', 'sourceUrl' => $post['media_url']]];
-        }
-        if (!empty($post['call_to_action_type']) && $post['call_to_action_type'] !== 'NONE') {
-            $body['callToAction'] = ['actionType' => $post['call_to_action_type']];
-            if ($post['call_to_action_type'] !== 'CALL') {
-                $body['callToAction']['url'] = $post['call_to_action_url'];
-            }
-        }
+        $details = json_decode($post['post_details'] ?? '{}', true, flags: JSON_THROW_ON_ERROR);
+        $body = LocalPostContent::googleBody($post, $details);
         $result = $this->request('POST', self::MY_BUSINESS . $this->parent($business) . '/localPosts', [], $body);
         if (!is_string($result['name'] ?? null) || $result['name'] === '') {
             throw new RuntimeException('Google did not return a post identifier. Check the location before retrying.');
         }
         return $result['name'];
+    }
+
+    public function localPosts(array $business, string $pageToken): array
+    {
+        $query = ['pageSize' => 50];
+        if ($pageToken !== '') {
+            $query['pageToken'] = $pageToken;
+        }
+        return $this->request('GET', $this->localPostUrl($business), $query);
+    }
+
+    public function localPost(array $business, string $id): array
+    {
+        return $this->request('GET', $this->localPostUrl($business, $id), []);
+    }
+
+    public function updateLocalPost(array $business, string $id, array $fields): array
+    {
+        return $this->request('PATCH', $this->localPostUrl($business, $id),
+            ['updateMask' => implode(',', array_keys($fields))], $fields);
+    }
+
+    public function deleteLocalPost(array $business, string $id): void
+    {
+        $this->request('DELETE', $this->localPostUrl($business, $id), []);
+    }
+
+    private function localPostUrl(array $business, ?string $id = null): string
+    {
+        if ($id !== null && !preg_match('/^[A-Za-z0-9_-]{1,200}$/D', $id)) {
+            throw new RuntimeException('Invalid Google post identifier.');
+        }
+        return self::MY_BUSINESS . $this->parent($business) . '/localPosts' . ($id === null ? '' : '/' . $id);
     }
 
     private function mapLocation(array $item): array
@@ -254,8 +279,11 @@ final class LiveBusinessProfile
         $status = $response->getStatusCode();
         if ($status >= 300) {
             throw BusinessProfileImportFailure::fromGoogle($status, $response->getBody(),
-                str_starts_with($url, self::INFORMATION) ? 'My Business Business Information API' : 'Google My Business API');
+                str_starts_with($url, self::INFORMATION) ? 'My Business Business Information API' : 'Google My Business API',
+                str_contains($url, '/localPosts'));
         }
-        return json_decode($response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        $responseBody = $response->getBody();
+        return $status === 204 || $responseBody === null || $responseBody === ''
+            ? [] : json_decode($responseBody, true, flags: JSON_THROW_ON_ERROR);
     }
 }

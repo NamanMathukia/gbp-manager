@@ -10,6 +10,7 @@ backend/writable/cache/*
 backend/writable/logs/*
 backend/writable/session/*
 backend/writable/uploads/*
+backend/writable/post-media/
 backend/writable/debugbar/*
 !backend/writable/**/index.html
 !backend/writable/**/.gitkeep

@@ -12,13 +12,14 @@
 - **No Stack Changes:** Never replace CodeIgniter with Laravel, Angular with React, or MySQL with Postgres without explicit user approval.
 
 ## 3. Mandatory Sidebar Navigation (Strictly Ordered)
-The application shell must contain exactly these 6 primary sidebar navigation items:
+The application shell must contain exactly these 7 primary sidebar navigation items:
 1. **Dashboard**
 2. **Businesses**
 3. **Reviews**
-4. **Change History**
-5. **Google Accounts**
-6. **Settings** (UI placeholder only until final phase; no premature backend implementation)
+4. **Posts**
+5. **Change History**
+6. **Google Accounts**
+7. **Settings** (UI placeholder only until final phase; no premature backend implementation)
 
 *Note:* No separate Sync sidebar item. Synchronization controls, status, and errors belong directly inside the relevant Business Detail view.
 

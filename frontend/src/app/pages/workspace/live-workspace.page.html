@@ -123,44 +123,8 @@
           </div>
         </section>
       }
-      @if ((!business() && !error()) || showPosts) {
-        <section class="panel">
-          <div class="panel-heading"><div><h2>Business posts</h2><p>Schedule updates to your business locations.</p></div><button type="button" (click)="loadPosts()" [disabled]="connecting()">{{ showPosts ? 'Hide posts' : 'Manage posts' }}</button></div>
-          @if (showPosts) {
-            <form class="workflow-form" (ngSubmit)="createPost()">
-              <h3>New post</h3>
-              <label>Post text <textarea name="summary" rows="3" required maxlength="1500" [(ngModel)]="postDraft.summary"></textarea></label>
-              <label>Schedule (optional, local time) <input name="scheduledAt" type="datetime-local" [(ngModel)]="postDraft.time"></label>
-              <label>Public photo URL (optional) <input name="photo" type="url" [(ngModel)]="postDraft.photo"></label>
-              <label>Call to action
-                <select name="action" [(ngModel)]="postDraft.action">
-                  <option value="NONE">None</option><option value="LEARN_MORE">Learn more</option><option value="BOOK">Book</option><option value="ORDER">Order</option><option value="SHOP">Shop</option><option value="SIGN_UP">Sign up</option><option value="CALL">Call</option>
-                </select>
-              </label>
-              @if (postDraft.action !== 'NONE' && postDraft.action !== 'CALL') { <label>Action URL <input name="actionUrl" type="url" required [(ngModel)]="postDraft.actionUrl"></label> }
-              <fieldset><legend>Locations</legend>
-                @for (location of visibleBusinesses; track location.id) {
-                  <label class="choice"><input type="checkbox" [checked]="selectedLocations.has(location.id)" (change)="setLocation(location.id, $any($event.target).checked)">{{ location.location_name }}</label>
-                }
-              </fieldset>
-              <div class="actions"><button type="submit" class="primary" [disabled]="connecting() || !selectedLocations.size || !postDraft.summary.trim()">{{ postDraft.time ? 'Schedule post' : 'Save draft' }}</button></div>
-            </form>
-            @for (post of posts(); track post.id) {
-              <article class="post-row">
-                <div><strong>{{ post.summary }}</strong><p>{{ post.status }} @if (post.scheduled_at) { · {{ post.scheduled_at + 'Z' | date:'MMM d, h:mm a' }} }</p>
-                  @for (destination of post.destinations; track destination.id) {
-                    <p>{{ destination.location_name }} · {{ post.status === 'cancelled' ? 'cancelled' : destination.status }} @if (destination.error_message) { · {{ destination.error_message }} }</p>
-                  }
-                </div>
-                @if (post.status === 'draft' || post.status === 'scheduled') {
-                  <div class="actions compact"><button type="button" [disabled]="connecting()" (click)="publishPost(post.id)">Publish now</button><button type="button" [disabled]="connecting()" (click)="cancelPost(post.id)">Cancel post</button></div>
-                }
-              </article>
-            }
-          }
-        </section>
-      }
     }
+
     @case ('change-history') {
       <section class="panel">
         <div class="panel-heading"><div><h2>Profile change history</h2><p>Recent activity in your workspace.</p></div><button type="button" [disabled]="!visibleChanges.length" (click)="exportHistory()">Export CSV</button></div>

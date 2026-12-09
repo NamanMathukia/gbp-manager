@@ -54,6 +54,12 @@ To run scheduled sync or publishing, configure Windows Task Scheduler to launch 
 - `php spark gbp:publish-posts`
 - `php spark gbp:reply-reviews` for opted-in first-party automation only. See [project status](PROGRESS.md#per-rating-review-replies) for setup and constraints.
 
+## Posts
+
+Run `php spark migrate` in `backend` after starting MySQL. Open **Posts** in the sidebar. Select a location to list its Google posts. Choose **New post** or **Edit** to open the editor. Use the editor to draft an Update, Event, or Offer for one or more locations. Choose Publish now on a saved draft, or provide a future time and run the scheduled publication job. Google controls which profiles can publish each post type and whether a submission passes review.
+
+The file picker accepts JPEG and PNG photos from 10 KB to 5 MB with a minimum size of 250 by 250 pixels, and MP4 videos up to 30 MB. For media publication, set `posts.publicMediaBaseUrl` in `backend/.env` to the publicly reachable HTTPS URL for `/api/v1/post-media`. Google downloads attachments from this endpoint using unguessable file URLs. A development reverse proxy or tunnel can expose just this GET path while the app runs locally. Allow requests without cookies and keep the endpoint reachable until Google has processed any posts that use it. Set PHP's `upload_max_filesize` to at least 30M and `post_max_size` to a larger value such as 32M, and allow the same request size at the proxy. Uploaded files live in `backend/writable/post-media`. Keep this directory outside the public web root.
+
 ## 5. Verification
 
 Run backend tests with a reachable, migrated local development database. On Windows when SQLite3 is unavailable, the project's test configuration uses the local MySQL connection. Use a development machine and database only.

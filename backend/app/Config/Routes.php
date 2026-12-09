@@ -5,6 +5,7 @@ use CodeIgniter\Router\RouteCollection;
 /**
  * @var RouteCollection $routes
  */
+$routes->get('api/v1/post-media/(:segment)', 'Api\V1\PostMedia::show/$1');
 $routes->get('/', 'Home::index');
 
 // ---------------------------------------------------------------
@@ -48,6 +49,13 @@ $routes->group('api/v1', static function (RouteCollection $routes): void {
     $routes->get('reviews', 'Api\V1\Reviews::index', ['filter' => 'workspace']);
     $routes->post('reviews/(:num)/reply', 'Api\V1\Reviews::reply/$1', ['filter' => 'workspace']);
     $routes->post('reviews/automate-test', 'Api\V1\Reviews::automateTest', ['filter' => 'workspace']);
+
+    $routes->post('post-media', 'Api\V1\PostMedia::upload', ['filter' => 'workspace']);
+    $routes->get('businesses/(:num)/posts', 'Api\V1\Posts::googleIndex/$1', ['filter' => 'workspace']);
+    $routes->get('businesses/(:num)/posts/(:segment)', 'Api\V1\Posts::googleShow/$1/$2', ['filter' => 'workspace']);
+    $routes->put('businesses/(:num)/posts/(:segment)', 'Api\V1\Posts::googleUpdate/$1/$2', ['filter' => 'workspace']);
+    $routes->delete('businesses/(:num)/posts/(:segment)', 'Api\V1\Posts::googleDelete/$1/$2', ['filter' => 'workspace']);
+    $routes->put('posts/(:num)', 'Api\V1\Posts::create/$1', ['filter' => 'workspace']);
 
     // Business Posts & Multi-Location Scheduling
     $routes->get('posts', 'Api\V1\Posts::index', ['filter' => 'workspace']);

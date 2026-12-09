@@ -3,6 +3,7 @@ namespace Tests\Unit;
 
 use App\Services\GoogleAuthService;
 use App\Services\LiveBusinessProfile;
+use App\Services\LocalPostContent;
 use App\Services\ReviewDraft;
 use CodeIgniter\HTTP\CURLRequest;
 use CodeIgniter\Test\CIUnitTestCase;
@@ -50,7 +51,64 @@ final class LiveGoogleTransportTest extends CIUnitTestCase
         self::assertSame('accounts/456/locations/123/localPosts/789', $id);
         self::assertStringEndsWith('/accounts/456/locations/123/reviews/review-1/reply', $calls[0][1]);
         self::assertSame('POST', $calls[1][0]);
-        self::assertSame('PHOTO', $calls[1][2]['json']['media'][0]['mediaFormat']);
+        self::assertSame([['mediaFormat' => 'PHOTO', 'sourceUrl' => 'https://example.test/photo.jpg']], $calls[1][2]['json']['media']);
+    }
+
+    public function testGooglePostListEditAndDeleteUseTheSelectedLocation(): void
+    {
+        $http = $this->createMock(CURLRequest::class);
+        $calls = [];
+        $http->expects(self::exactly(3))->method('request')->willReturnCallback(
+            static function ($method, $url, $options) use (&$calls) {
+                $calls[] = [$method, $url, $options];
+                return $method === 'DELETE' ? single_service('response')->setStatusCode(204)
+                    : single_service('response')->setJSON($method === 'GET' ? ['nextPageToken' => 'third'] : ['summary' => 'Updated']);
+            }
+        );
+
+        $google = $this->client($http);
+        self::assertSame('third', $google->localPosts($this->business(), 'second')['nextPageToken']);
+        self::assertSame('Updated', $google->updateLocalPost($this->business(), '789', ['summary' => 'Updated'])['summary']);
+        $google->deleteLocalPost($this->business(), '789');
+        self::assertSame(['GET', 'PATCH', 'DELETE'], array_column($calls, 0));
+        self::assertSame('second', $calls[0][2]['query']['pageToken']);
+        self::assertSame('summary', $calls[1][2]['query']['updateMask']);
+        self::assertStringEndsWith('/accounts/456/locations/123/localPosts/789', $calls[2][1]);
+    }
+
+    public function testPostMediaViolationUsesPublicationErrorWithoutEchoingGooglePayload(): void
+    {
+        $http = $this->createMock(CURLRequest::class);
+        $http->expects(self::once())->method('request')->willReturn(
+            single_service('response')->setStatusCode(400)->setJSON(['error' => ['details' => [[
+                '@type' => 'type.googleapis.com/google.rpc.BadRequest',
+                'fieldViolations' => [['field' => 'media[0].source_url', 'description' => 'Private URL']],
+            ]]]])
+        );
+        $this->expectException(\App\Services\BusinessProfileImportFailure::class);
+        $this->expectExceptionMessage('Google rejected the post attachment (HTTP 400).');
+        $this->client($http)->publish($this->business(), [
+            'summary' => 'Weekend update', 'media_type' => 'PHOTO', 'media_url' => 'https://example.test/photo.jpg',
+            'call_to_action_type' => 'NONE',
+        ]);
+    }
+
+    public function testOfferPayloadUsesLocationDatesAndSourceUrl(): void
+    {
+        $details = LocalPostContent::details([
+            'topic_type' => 'OFFER', 'event_title' => 'Summer sale', 'event_start' => '2030-06-01T09:30',
+            'event_end' => '2030-06-02T18:00', 'coupon_code' => 'SUMMER',
+        ]);
+        $body = LocalPostContent::googleBody([
+            'summary' => 'Sale', 'media_type' => 'VIDEO', 'media_url' => 'https://example.test/sale.mp4',
+            'call_to_action_type' => 'LEARN_MORE',
+        ], $details);
+        self::assertSame('OFFER', $body['topicType']);
+        self::assertSame(['year' => 2030, 'month' => 6, 'day' => 1], $body['event']['schedule']['startDate']);
+        self::assertSame(['hours' => 9, 'minutes' => 30], $body['event']['schedule']['startTime']);
+        self::assertSame(['couponCode' => 'SUMMER'], $body['offer']);
+        self::assertSame([['mediaFormat' => 'VIDEO', 'sourceUrl' => 'https://example.test/sale.mp4']], $body['media']);
+        self::assertArrayNotHasKey('callToAction', $body);
     }
 
     public function testDraftGeneratorBlocksLowRatingsBeforeCallingAProvider(): void

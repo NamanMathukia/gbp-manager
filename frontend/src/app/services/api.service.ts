@@ -79,6 +79,7 @@ export interface PostDestinationData {
 }
 
 export interface PostData {
+  post_details?: string | null;
   id: number;
   summary: string;
   call_to_action_type: string | null;
@@ -207,21 +208,6 @@ export class ApiService {
    */
   getPosts(): Observable<ApiResponse<PostData[]>> {
     return this.get<PostData[]>('/posts');
-  }
-
-  /**
-   * Posts: Create & schedule post.
-   */
-  createPost(payload: {
-    summary: string;
-    call_to_action_type?: string;
-    call_to_action_url?: string;
-    media_type?: string;
-    media_url?: string;
-    scheduled_at?: string | null;
-    business_ids: number[];
-  }): Observable<ApiResponse<PostData>> {
-    return this.post<PostData>('/posts', payload);
   }
 
   /**

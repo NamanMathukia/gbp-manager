@@ -11,7 +11,7 @@ Google Business Profile Manager is an enterprise-grade web application tailored 
 - Maintain an immutable audit log (Change History) documenting field-level modifications, previous/new values, sync tasks, and API outcomes.
 
 ## 2. Core Stakeholder Requirements
-1. **Sidebar Navigation:** Exactly 6 main items: `Dashboard`, `Businesses`, `Reviews`, `Change History`, `Google Accounts`, `Settings`.
+1. **Sidebar Navigation:** Exactly 7 main items: `Dashboard`, `Businesses`, `Reviews`, `Posts`, `Change History`, `Google Accounts`, `Settings`.
 2. **Sync Location:** Sync controls belong inside individual business detail pages, not in a top-level sidebar page.
 3. **Dashboard Metrics:** 5 mandatory widgets:
    - Total Businesses

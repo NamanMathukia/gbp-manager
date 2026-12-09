@@ -25,6 +25,8 @@ final class PostPublication
             return $current ? $this->withDestinations($current) : null;
         }
 
+        // A draft edit may have committed between the original read and our publication claim.
+        $post = $db->table('posts')->where('id', $id)->where('owner_sub', $owner)->get()->getRowArray();
         $failed = false;
         $audit = model(ChangeHistoryModel::class);
         foreach ($this->withDestinations($post)['destinations'] as $destination) {

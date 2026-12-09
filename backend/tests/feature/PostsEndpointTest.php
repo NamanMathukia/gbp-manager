@@ -31,6 +31,26 @@ final class PostsEndpointTest extends WorkspaceFeatureCase
         self::assertNull($published['destinations'][0]['google_post_id']);
     }
 
+    public function testEditsAnOwnedDraftAndReplacesItsDestinations(): void
+    {
+        $second = $this->addBusiness('Second location');
+        $draft = $this->data($this->request('POST', 'posts', [
+            'summary' => 'Original update', 'business_ids' => [$this->businessId],
+        ]), 201);
+        $path = 'posts/' . $draft['id'];
+        $input = [
+            'topic_type' => 'EVENT', 'summary' => 'Updated draft', 'business_ids' => [$second],
+            'event_title' => 'Open house', 'event_start' => '2030-01-01', 'event_end' => '2030-01-01',
+        ];
+        $this->request('PUT', $path, $input, 'another-owner')->assertStatus(404);
+        $updated = $this->data($this->request('PUT', $path, $input));
+        self::assertSame('Updated draft', $updated['summary']);
+        self::assertSame('EVENT', json_decode($updated['post_details'], true)['topic_type']);
+        self::assertSame([$second], array_map('intval', array_column($updated['destinations'], 'business_id')));
+        $this->request('DELETE', $path)->assertStatus(200);
+        $this->request('PUT', $path, $input)->assertStatus(409);
+    }
+
     public function testUnauthorizedLocationsAreRejected(): void
     {
         $this->request('POST', 'posts', ['summary' => 'Weekend hours', 'business_ids' => [$this->businessId]],

@@ -5,7 +5,7 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
-import { ApiService, BusinessItem, ChangeHistoryItem, DashboardSummaryData, ReviewData, ReviewReplyPolicy, PostData } from '../../services/api.service';
+import { ApiService, BusinessItem, ChangeHistoryItem, DashboardSummaryData, ReviewData, ReviewReplyPolicy } from '../../services/api.service';
 
 interface ConnectedAccount {
   id: number;
@@ -27,7 +27,6 @@ export class LiveWorkspacePage {
   readonly summary = signal<DashboardSummaryData | null>(null);
   readonly accounts = signal<ConnectedAccount[]>([]);
   readonly businesses = signal<BusinessItem[]>([]);
-  readonly posts = signal<PostData[]>([]);
   readonly googleUpdates = signal<{ changes: Partial<BusinessItem>; diff_mask: string; pending_mask: string } | null>(null);
   readonly settingsReady = signal(false);
   policies: ReviewReplyPolicy[] = [];
@@ -36,9 +35,6 @@ export class LiveWorkspacePage {
   showProfileEditor = false;
   profileDraft: { location_name: string; website_url: string; profile_description: string; phone_number: string } | null = null;
   replyDrafts: Record<number, string> = {};
-  postDraft = { summary: '', time: '', photo: '', action: 'NONE', actionUrl: '' };
-  selectedLocations = new Set<number>();
-  showPosts = false;
   reviewRating = 0;
   reviewReplyStatus = '';
   historyStatus = '';
@@ -67,7 +63,6 @@ export class LiveWorkspacePage {
         this.profileDraft = null;
         this.showProfileEditor = false;
         this.googleUpdates.set(null);
-        this.showPosts = false;
         const id = Number(params.get('location'));
         const businessId = Number(params.get('business')) || undefined;
         const loaders: Record<string, () => Observable<unknown>> = {
@@ -184,45 +179,6 @@ export class LiveWorkspacePage {
       this.reviews.update(rows => rows.map(row => row.id === id ? { ...row, ...result.data } : row));
       delete this.replyDrafts[id];
       this.notice.set('Reply published to Google.');
-    })));
-  }
-
-  loadPosts() {
-    this.showPosts = !this.showPosts;
-    if (this.showPosts) this.perform(() => this.api.getPosts().pipe(this.assign(this.posts)));
-  }
-
-  setLocation(id: number, checked: boolean) {
-    if (checked) this.selectedLocations.add(id);
-    else this.selectedLocations.delete(id);
-  }
-
-  createPost() {
-    const { summary, time, photo, action, actionUrl } = this.postDraft;
-    this.perform(() => this.api.createPost({
-      summary, scheduled_at: time ? new Date(time).toISOString() : null,
-      media_type: photo ? 'PHOTO' : 'NONE', media_url: photo || undefined,
-      call_to_action_type: action, call_to_action_url: actionUrl || undefined,
-      business_ids: [...this.selectedLocations],
-    }).pipe(tap(result => {
-      this.posts.update(items => [result.data, ...items]);
-      this.postDraft = { summary: '', time: '', photo: '', action: 'NONE', actionUrl: '' };
-      this.selectedLocations.clear();
-      this.notice.set(result.message);
-    })));
-  }
-
-  publishPost(id: number) {
-    this.perform(() => this.api.publishPostNow(id).pipe(tap(result => {
-      this.posts.update(items => items.map(item => item.id === id ? result.data : item));
-      this.notice.set(result.data.status === 'published' ? 'Post published.' : 'Check publication status for each location.');
-    })));
-  }
-
-  cancelPost(id: number) {
-    this.perform(() => this.api.deletePost(id).pipe(tap(() => {
-      this.posts.update(items => items.map(item => item.id === id ? { ...item, status: 'cancelled' } : item));
-      this.notice.set('Post cancelled.');
     })));
   }
 
