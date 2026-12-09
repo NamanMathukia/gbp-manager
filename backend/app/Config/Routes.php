@@ -29,6 +29,12 @@ $routes->group('api/v1', static function (RouteCollection $routes): void {
     $routes->post('accounts/(:num)/import', 'Api\V1\Accounts::importLocations/$1', ['filter' => 'workspace']);
     $routes->delete('accounts/(:num)', 'Api\V1\Accounts::disconnect/$1', ['filter' => 'workspace']);
 
+    $routes->get('merchant/callback', 'Api\V1\MerchantProducts::callback', ['filter' => 'workspace']);
+    $routes->get('businesses/(:num)/products', 'Api\V1\MerchantProducts::index/$1', ['filter' => 'workspace']);
+    $routes->post('businesses/(:num)/products/authorize', 'Api\V1\MerchantProducts::authorize/$1', ['filter' => 'workspace']);
+    $routes->post('businesses/(:num)/products', 'Api\V1\MerchantProducts::save/$1', ['filter' => 'workspace']);
+    $routes->put('businesses/(:num)/products', 'Api\V1\MerchantProducts::save/$1', ['filter' => 'workspace']);
+
     // Businesses & In-Page Synchronization
     $routes->get('businesses', 'Api\V1\Businesses::index', ['filter' => 'workspace']);
     $routes->get('businesses/(:num)/performance', 'Api\V1\BusinessPerformance::index/$1', ['filter' => 'workspace']);

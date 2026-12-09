@@ -53,3 +53,7 @@ Profile and attribute changes are recorded as individual pending audit entries. 
 ## Business performance
 
 `GET /businesses/{id}/performance?start=YYYY-MM-DD&end=YYYY-MM-DD` reads live daily Performance API values for a workspace location. Use `view=keywords` for monthly search impressions and `page_token` to continue pagination. Responses use `Cache-Control: no-store`.
+
+## Merchant Center products
+
+`GET /businesses/{id}/products` returns Merchant consent state and linked accounts. Add `account=accounts/{merchantId}` and optional `page_token` for products and writable sources. `POST /businesses/{id}/products/authorize` starts OAuth via `GET /merchant/callback`. `POST /businesses/{id}/products` inserts and `PUT /businesses/{id}/products` updates a product in the selected API data source.

@@ -41,3 +41,7 @@ Local tests use fixture Google responses. Live verification requires an authoriz
 Business Detail includes live Performance charts, daily and monthly grouping, the latest daily snapshot, and monthly keyword impressions. Performance responses are kept in memory for the active view.
 
 - Performance distinguishes a disabled Google API from other request failures and links to the Cloud API library from the error state.
+
+## Merchant Center products
+
+Business Detail offers a Products catalog for merchant accounts linked to the location’s Business Profile group. Merchant permissions are requested separately. Declines persist per signed-in workspace and can be retried on reopen.

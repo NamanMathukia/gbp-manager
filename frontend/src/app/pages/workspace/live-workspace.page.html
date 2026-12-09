@@ -76,7 +76,7 @@
         } @else {
           <a class="text-link back-link" routerLink="/businesses">All business locations</a>
           <section class="panel">
-            <div class="panel-heading"><div><h2>{{ location.location_name }}</h2><p>{{ location.primary_category }}</p></div><div class="actions"><button type="button" [disabled]="connecting()" (click)="profileDraft = null; profileEditorTab = null; showProfileEditor = true">Edit profile</button><a class="button" routerLink="/businesses" [queryParams]="{ location: location.id, view: 'photos' }">Photos</a><a class="button" [routerLink]="['/businesses', location.id, 'performance']">Performance</a><a class="button" routerLink="/change-history" [queryParams]="{ business: location.id }">View history</a></div></div>
+            <div class="panel-heading"><div><h2>{{ location.location_name }}</h2><p>{{ location.primary_category }}</p></div><div class="actions"><button type="button" [disabled]="connecting()" (click)="profileDraft = null; profileEditorTab = null; showProfileEditor = true">Edit profile</button><a class="button" routerLink="/businesses" [queryParams]="{ location: location.id, view: 'photos' }">Photos</a><a class="button" [routerLink]="['/businesses', location.id, 'performance']">Performance</a><a class="button" [routerLink]="['/businesses', location.id, 'products']">Products</a><a class="button" routerLink="/change-history" [queryParams]="{ business: location.id }">View history</a></div></div>
             <dl class="details-grid profile-details">
               <div><dt>Location</dt><dd>{{ location.address_line1 }} {{ location.city }}</dd></div>
               <div><dt>Phone</dt><dd>{{ location.phone_number || '—' }}</dd></div>

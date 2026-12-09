@@ -1090,6 +1090,88 @@
           }
         }
       ]
+    },
+    {
+      "name": "Merchant Center Products",
+      "item": [
+        {
+          "name": "Merchant consent and accounts",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/products"
+          }
+        },
+        {
+          "name": "Authorize Merchant access",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/products/authorize",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{workspaceCsrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "List merchant products",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/products?account=accounts/{{merchantAccountId}}"
+          }
+        },
+        {
+          "name": "Add merchant product",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/products",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{workspaceCsrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"account\": \"accounts/{{merchantAccountId}}\",\n  \"dataSource\": \"accounts/{{merchantAccountId}}/dataSources/{{merchantSourceId}}\",\n  \"offerId\": \"SKU-001\",\n  \"contentLanguage\": \"en\",\n  \"feedLabel\": \"IN\",\n  \"title\": \"Example product\",\n  \"description\": \"Product description\",\n  \"category\": \"Accessories\",\n  \"price\": \"199.00\",\n  \"currency\": \"INR\",\n  \"availability\": \"IN_STOCK\",\n  \"link\": \"https://example.com/product\",\n  \"imageLink\": \"https://example.com/product.jpg\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Edit merchant product",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/v1/businesses/{{liveBusinessId}}/products",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{workspaceCsrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"account\": \"accounts/{{merchantAccountId}}\",\n  \"dataSource\": \"accounts/{{merchantAccountId}}/dataSources/{{merchantSourceId}}\",\n  \"offerId\": \"SKU-001\",\n  \"contentLanguage\": \"en\",\n  \"feedLabel\": \"IN\",\n  \"title\": \"Example product\",\n  \"description\": \"Product description\",\n  \"category\": \"Accessories\",\n  \"price\": \"199.00\",\n  \"currency\": \"INR\",\n  \"availability\": \"IN_STOCK\",\n  \"link\": \"https://example.com/product\",\n  \"imageLink\": \"https://example.com/product.jpg\"\n}"
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -1100,6 +1182,16 @@
     },
     {
       "key": "performanceEnd",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "merchantAccountId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "merchantSourceId",
       "value": "",
       "type": "string"
     }

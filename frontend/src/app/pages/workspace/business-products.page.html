@@ -1,0 +1,112 @@
+<div class="page products-page">
+  <header class="section-intro">
+    <div>
+      <a class="back" routerLink="/businesses" [queryParams]="{ location: businessId }">← Business details</a>
+      @if (location()) { <h2>{{ location() }}</h2> }
+    </div>
+    @if (account && sources().length && !draft) {
+      <button type="button" class="primary" [disabled]="loading()" (click)="add()">Add product</button>
+    }
+  </header>
+
+  @if (notice()) { <p class="panel content" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="panel content" role="alert">{{ error() }}</p> }
+  @if (loading()) { <p role="status">Working with Merchant Center…</p> }
+
+  @if (connection(); as status) {
+    @if (status !== 'connected') {
+      <section class="panel content">
+        <h2>{{ status === 'declined' ? 'Merchant Center permission was declined' : 'Connect Merchant Center' }}</h2>
+        <p>Allow Google access so this app can view, add, and edit products for your linked Merchant Center catalog.</p>
+        <button type="button" class="primary" [disabled]="loading()" (click)="authorize()">
+          {{ status === 'needed' ? 'Connect Merchant Center' : 'Try again' }}
+        </button>
+      </section>
+    } @else if (!accounts().length) {
+      <section class="panel content">
+        <h2>No linked catalog found</h2>
+        <p>Link this business group in Merchant Center, then check again. You can also reconnect with another Google account.</p>
+        <div class="actions">
+          <button type="button" [disabled]="loading()" (click)="loadAccounts()">Check again</button>
+          <button type="button" [disabled]="loading()" (click)="authorize()">Reconnect</button>
+        </div>
+      </section>
+    } @else if (draft; as form) {
+      <form class="panel content editor" #productForm="ngForm" (ngSubmit)="save()">
+        <h2>{{ editing ? 'Edit product' : 'Add product' }}</h2>
+        <div class="fields">
+          <label>Product name <input required maxlength="150" name="title" [(ngModel)]="form.title"></label>
+          <label>Category <input required maxlength="750" name="category" [(ngModel)]="form.category"></label>
+          <label class="wide">Description <textarea required maxlength="5000" rows="4" name="description" [(ngModel)]="form.description"></textarea></label>
+          <label>Price <input required inputmode="decimal" name="price" [(ngModel)]="form.price"></label>
+          <label>Currency <input required maxlength="3" placeholder="INR" name="currency" [(ngModel)]="form.currency"></label>
+          <label>Product page URL <input required type="url" name="link" [(ngModel)]="form.link"></label>
+          <label>Product photo URL <input required type="url" name="imageLink" [(ngModel)]="form.imageLink"></label>
+          <label>Availability
+            <select name="availability" [(ngModel)]="form.availability">
+              <option value="IN_STOCK">In stock</option><option value="OUT_OF_STOCK">Out of stock</option>
+              <option value="PREORDER">Preorder</option><option value="BACKORDER">Backorder</option>
+            </select>
+          </label>
+          <label>Data source
+            <select required name="dataSource" [(ngModel)]="form.dataSource" [disabled]="editing">
+              @for (source of sources(); track source.name) { <option [value]="source.name">{{ source.label }}</option> }
+            </select>
+          </label>
+          <label>Product ID (SKU) <input required maxlength="50" name="offerId" [(ngModel)]="form.offerId" [readonly]="editing"></label>
+          <label>Content language <input required maxlength="2" name="language" [(ngModel)]="form.contentLanguage" [readonly]="editing"></label>
+          <label>Feed label <input required maxlength="20" name="label" [(ngModel)]="form.feedLabel" [readonly]="editing"></label>
+        </div>
+        <div class="actions">
+          <button type="button" [disabled]="loading()" (click)="draft = null; error.set('')">Cancel</button>
+          <button type="submit" class="primary" [disabled]="loading() || productForm.invalid">Submit to Merchant Center</button>
+        </div>
+      </form>
+    } @else {
+      <div class="panel content actions">
+        <label>Merchant account
+          <select [ngModel]="account" [disabled]="loading()" (ngModelChange)="account = $event; loadProducts()">
+            <option value="">Select a catalog</option>
+            @for (item of accounts(); track item.name) { <option [value]="item.name">{{ item.label }}</option> }
+          </select>
+        </label>
+        @if (account) {
+          <label>Category
+            <select [ngModel]="category()" (ngModelChange)="category.set($event)">
+              <option value="">All products</option>
+              @for (item of categories(); track item) { <option [value]="item">{{ item }}</option> }
+            </select>
+          </label>
+          <button type="button" [disabled]="loading()" (click)="loadProducts()">Refresh catalog</button>
+        }
+      </div>
+      @if (account && !loading() && !error() && !sources().length) {
+        <p class="panel content">Set up a primary API data source in Merchant Center to add products here.</p>
+      }
+      @if (account && !loading() && !error() && !visibleProducts().length) {
+        <p class="panel content">No products to display.</p>
+      }
+      <div class="catalog">
+        @for (product of visibleProducts(); track product.name) {
+          <article class="panel">
+            @if (product.productAttributes?.imageLink; as photo) { <img [src]="photo" alt="" loading="lazy"> }
+            <div class="content">
+              <h3>{{ product.productAttributes?.title || product.offerId }}</h3>
+              @if (product.productAttributes?.price; as price) {
+                <p>{{ price.currencyCode }} {{ +price.amountMicros / 1000000 }}</p>
+              }
+              @if (canEdit(product)) {
+                <button type="button" [disabled]="loading()" (click)="edit(product)">Edit product</button>
+              } @else { <p>Manage in its original data source.</p> }
+            </div>
+          </article>
+        }
+      </div>
+      @if (nextToken(); as token) {
+        <div><button type="button" [disabled]="loading()" (click)="loadProducts(token)">Load more products</button></div>
+      }
+    }
+  } @else if (error()) {
+    <div><button type="button" [disabled]="loading()" (click)="loadAccounts()">Try again</button></div>
+  }
+</div>
